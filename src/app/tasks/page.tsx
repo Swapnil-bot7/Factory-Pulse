@@ -12,7 +12,8 @@ import { SparkleIcon } from "@/components/Icons";
 import { IncidentSeverity, MaintenanceTask, ShiftIncident, TaskStatus } from "@/types/factory";
 
 function SupervisorCreateTaskCard({ incident }: { incident: ShiftIncident }) {
-  const { role, setRole, incidents, createMaintenanceTask } = useFactoryPulse();
+  const { role, setRole, incidents, createMaintenanceTask, isSaving, dataSourceMode } =
+    useFactoryPulse();
   const suggestedMatches = incident.mockSuggestion?.relatedIncidents ?? [];
 
   const [title, setTitle] = useState(
@@ -36,10 +37,10 @@ function SupervisorCreateTaskCard({ incident }: { incident: ShiftIncident }) {
     );
   };
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    createMaintenanceTask({
+    await createMaintenanceTask({
       incidentId: incident.id,
       title: title.trim(),
       instructions: instructions.trim(),
@@ -72,6 +73,10 @@ function SupervisorCreateTaskCard({ incident }: { incident: ShiftIncident }) {
           </h3>
           <p className="mt-0.5 text-xs text-slate-600">
             {incident.description}
+          </p>
+          <p className="mt-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-600">
+            <strong className="text-slate-700">Original report:</strong>{" "}
+            {incident.originalReportText}
           </p>
         </div>
       </div>
@@ -198,27 +203,29 @@ function SupervisorCreateTaskCard({ incident }: { incident: ShiftIncident }) {
             </span>
           ) : (
             <div className="flex flex-wrap items-center gap-2 text-xs text-amber-800">
-              <span>Only Supervisors create tasks (currently {role}).</span>
-              <button
-                type="button"
-                onClick={() => setRole("Supervisor")}
-                className="rounded border border-amber-400 bg-amber-50 px-2 py-1 font-semibold text-amber-950 hover:bg-amber-100"
-              >
-                Switch to Supervisor
-              </button>
+              <span>Only Supervisors can create tasks (currently {role}).</span>
+              {dataSourceMode === "demo" && (
+                <button
+                  type="button"
+                  onClick={() => setRole("Supervisor")}
+                  className="rounded border border-amber-400 bg-amber-50 px-2 py-1 font-semibold text-amber-950 hover:bg-amber-100"
+                >
+                  Switch to Supervisor
+                </button>
+              )}
             </div>
           )}
 
           <button
             type="submit"
-            disabled={role !== "Supervisor"}
+            disabled={role !== "Supervisor" || isSaving}
             className={`rounded-md px-4 py-2 text-xs font-bold ${
-              role === "Supervisor"
+              role === "Supervisor" && !isSaving
                 ? "bg-slate-900 text-white hover:bg-slate-800"
                 : "cursor-not-allowed bg-slate-200 text-slate-500"
             }`}
           >
-            Create Maintenance Task
+            {isSaving ? "Saving..." : "Create Maintenance Task"}
           </button>
         </div>
       </form>
@@ -227,8 +234,15 @@ function SupervisorCreateTaskCard({ incident }: { incident: ShiftIncident }) {
 }
 
 function MaintenanceTaskCard({ task }: { task: MaintenanceTask }) {
-  const { role, setRole, startTask, logRepairNotes, verifyAndCloseTask } =
-    useFactoryPulse();
+  const {
+    role,
+    setRole,
+    startTask,
+    logRepairNotes,
+    verifyAndCloseTask,
+    isSaving,
+    dataSourceMode,
+  } = useFactoryPulse();
 
   const [findings, setFindings] = useState("");
   const [rootCause, setRootCause] = useState("");
@@ -254,7 +268,7 @@ function MaintenanceTaskCard({ task }: { task: MaintenanceTask }) {
     setRepairError("");
   };
 
-  const handleSubmitRepair = (e: React.FormEvent) => {
+  const handleSubmitRepair = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!findings.trim() || !rootCause.trim() || !repairActions.trim()) {
       setRepairError(
@@ -263,7 +277,7 @@ function MaintenanceTaskCard({ task }: { task: MaintenanceTask }) {
       return;
     }
     setRepairError("");
-    logRepairNotes({
+    await logRepairNotes({
       taskId: task.id,
       inspectionFindings: findings.trim(),
       rootCause: rootCause.trim(),
@@ -273,14 +287,14 @@ function MaintenanceTaskCard({ task }: { task: MaintenanceTask }) {
     });
   };
 
-  const handleVerifySubmit = (e: React.FormEvent) => {
+  const handleVerifySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!verificationNotes.trim()) {
       setVerifyError("Please enter supervisor verification notes.");
       return;
     }
     setVerifyError("");
-    verifyAndCloseTask({
+    await verifyAndCloseTask({
       taskId: task.id,
       verificationNotes: verificationNotes.trim(),
       checklistConfirmed,
@@ -344,8 +358,9 @@ function MaintenanceTaskCard({ task }: { task: MaintenanceTask }) {
               {task.status === "Open" && role === "Technician" && (
                 <button
                   type="button"
-                  onClick={() => startTask(task.id)}
-                  className="rounded border border-sky-400 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-900 hover:bg-sky-100"
+                  disabled={isSaving}
+                  onClick={() => void startTask(task.id)}
+                  className="rounded border border-sky-400 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-900 hover:bg-sky-100 disabled:opacity-50"
                 >
                   Mark In Progress
                 </button>
@@ -427,27 +442,33 @@ function MaintenanceTaskCard({ task }: { task: MaintenanceTask }) {
                 </span>
               ) : (
                 <div className="flex flex-wrap items-center gap-2 text-xs text-amber-800">
-                  <span>Switch to Technician to submit repair notes.</span>
-                  <button
-                    type="button"
-                    onClick={() => setRole("Technician")}
-                    className="rounded border border-amber-400 bg-amber-50 px-2 py-1 font-semibold text-amber-950 hover:bg-amber-100"
-                  >
-                    Switch to Technician
-                  </button>
+                  <span>
+                    {dataSourceMode === "demo"
+                      ? "Switch to Technician to submit repair notes."
+                      : `Signed in as ${role}. Only Technicians can submit repair notes.`}
+                  </span>
+                  {dataSourceMode === "demo" && (
+                    <button
+                      type="button"
+                      onClick={() => setRole("Technician")}
+                      className="rounded border border-amber-400 bg-amber-50 px-2 py-1 font-semibold text-amber-950 hover:bg-amber-100"
+                    >
+                      Switch to Technician
+                    </button>
+                  )}
                 </div>
               )}
 
               <button
                 type="submit"
-                disabled={role !== "Technician"}
+                disabled={role !== "Technician" || isSaving}
                 className={`rounded-md px-3.5 py-1.5 text-xs font-bold ${
-                  role === "Technician"
+                  role === "Technician" && !isSaving
                     ? "bg-slate-900 text-white hover:bg-slate-800"
                     : "cursor-not-allowed bg-slate-200 text-slate-500"
                 }`}
               >
-                Submit Repair for Verification
+                {isSaving ? "Saving..." : "Submit Repair for Verification"}
               </button>
             </div>
           </form>
@@ -544,27 +565,33 @@ function MaintenanceTaskCard({ task }: { task: MaintenanceTask }) {
               </span>
             ) : (
               <div className="flex flex-wrap items-center gap-2 text-xs text-amber-800">
-                <span>Switch to Supervisor to verify & close task.</span>
-                <button
-                  type="button"
-                  onClick={() => setRole("Supervisor")}
-                  className="rounded border border-amber-400 bg-amber-50 px-2 py-1 font-semibold text-amber-950 hover:bg-amber-100"
-                >
-                  Switch to Supervisor
-                </button>
+                <span>
+                  {dataSourceMode === "demo"
+                    ? "Switch to Supervisor to verify & close task."
+                    : `Signed in as ${role}. Only Supervisors can verify & close tasks.`}
+                </span>
+                {dataSourceMode === "demo" && (
+                  <button
+                    type="button"
+                    onClick={() => setRole("Supervisor")}
+                    className="rounded border border-amber-400 bg-amber-50 px-2 py-1 font-semibold text-amber-950 hover:bg-amber-100"
+                  >
+                    Switch to Supervisor
+                  </button>
+                )}
               </div>
             )}
 
             <button
               type="submit"
-              disabled={role !== "Supervisor"}
+              disabled={role !== "Supervisor" || isSaving}
               className={`rounded-md px-4 py-1.5 text-xs font-bold ${
-                role === "Supervisor"
+                role === "Supervisor" && !isSaving
                   ? "bg-emerald-700 text-white hover:bg-emerald-600"
                   : "cursor-not-allowed bg-slate-200 text-slate-500"
               }`}
             >
-              Verify & Close Task
+              {isSaving ? "Saving..." : "Verify & Close Task"}
             </button>
           </div>
         </form>

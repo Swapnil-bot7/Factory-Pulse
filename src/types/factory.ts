@@ -78,6 +78,7 @@ export interface ShiftIncident {
   machineId: string;
   title: string;
   description: string;
+  originalReportText: string;
   category: IncidentCategory;
   severity: IncidentSeverity;
   shift: ShiftName;

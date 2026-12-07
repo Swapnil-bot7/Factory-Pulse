@@ -1,6 +1,13 @@
 "use client";
 
-import React, { createContext, useContext, useMemo, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import {
   buildMockAISuggestion,
   INITIAL_INCIDENTS,
@@ -9,6 +16,21 @@ import {
   INITIAL_TIMELINE_EVENTS,
   ROLE_PERSONAS,
 } from "@/data/simulatedData";
+import {
+  createSupabaseBrowserClient,
+  isSupabaseConfigured,
+} from "@/lib/supabase/client";
+import {
+  fetchFactoryPulseState,
+  fetchUserProfile,
+  formatIsoForDisplay,
+  persistCreatedTask,
+  persistRepairLog,
+  persistReportedIncident,
+  persistStartTask,
+  persistVerificationAndClose,
+  UserProfileRecord,
+} from "@/lib/supabaseRepository";
 import {
   IncidentCategory,
   IncidentSeverity,
@@ -24,6 +46,7 @@ export interface ReportIncidentInput {
   machineId: string;
   title: string;
   description: string;
+  originalReportText?: string;
   category: IncidentCategory;
   severity: IncidentSeverity;
   shift: ShiftName;
@@ -66,35 +89,51 @@ export interface DemoStoryProgress {
   activeCnc04TaskId?: string;
 }
 
+export type DataSourceMode = "demo" | "supabase";
+
 interface FactoryPulseContextValue {
   role: UserRole;
   setRole: (role: UserRole) => void;
+  authProfile: UserProfileRecord | null;
+  authLoading: boolean;
+  signOut: () => Promise<void>;
+  dataSourceMode: DataSourceMode;
+  isLoading: boolean;
+  isSaving: boolean;
+  syncError: string | null;
+  clearSyncError: () => void;
+  refreshFromDatabase: () => Promise<void>;
   machines: Machine[];
   incidents: ShiftIncident[];
   tasks: MaintenanceTask[];
   timelineEvents: TimelineEvent[];
   demoProgress: DemoStoryProgress;
   markHistoryReviewed: () => void;
-  reportIncident: (input: ReportIncidentInput) => ShiftIncident;
-  createMaintenanceTask: (input: CreateTaskInput) => MaintenanceTask | null;
-  startTask: (taskId: string) => void;
-  logRepairNotes: (input: LogRepairInput) => void;
-  verifyAndCloseTask: (input: VerifyTaskInput) => void;
-  resetDemoState: () => void;
+  reportIncident: (input: ReportIncidentInput) => Promise<ShiftIncident>;
+  createMaintenanceTask: (
+    input: CreateTaskInput
+  ) => Promise<MaintenanceTask | null>;
+  startTask: (taskId: string) => Promise<void>;
+  logRepairNotes: (input: LogRepairInput) => Promise<void>;
+  verifyAndCloseTask: (input: VerifyTaskInput) => Promise<void>;
+  resetDemoState: () => Promise<void>;
 }
 
 const FactoryPulseContext = createContext<FactoryPulseContextValue | null>(
   null
 );
 
-function formatDemoTimestamp(): string {
-  const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const dd = String(now.getDate()).padStart(2, "0");
-  const hh = String(now.getHours()).padStart(2, "0");
-  const min = String(now.getMinutes()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd} ${hh}:${min}`;
+function nextNumericSuffix(ids: string[], prefix: string, floor: number): number {
+  let maxVal = floor;
+  for (const id of ids) {
+    if (id.startsWith(prefix)) {
+      const n = Number(id.slice(prefix.length));
+      if (Number.isFinite(n) && n > maxVal) {
+        maxVal = n;
+      }
+    }
+  }
+  return maxVal + 1;
 }
 
 export function FactoryPulseProvider({
@@ -102,19 +141,168 @@ export function FactoryPulseProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const [role, setRole] = useState<UserRole>("Operator");
-  const [machines, setMachines] = useState<Machine[]>(INITIAL_MACHINES);
-  const [incidents, setIncidents] =
-    useState<ShiftIncident[]>(INITIAL_INCIDENTS);
-  const [tasks, setTasks] = useState<MaintenanceTask[]>(INITIAL_TASKS);
+  const supabaseConfigured = isSupabaseConfigured();
+  const [dataSourceMode] = useState<DataSourceMode>(
+    supabaseConfigured ? "supabase" : "demo"
+  );
+  const [authLoading, setAuthLoading] = useState<boolean>(supabaseConfigured);
+  const [authProfile, setAuthProfile] = useState<UserProfileRecord | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  const [demoRole, setDemoRole] = useState<UserRole>("Operator");
+  const [machines, setMachines] = useState<Machine[]>(
+    supabaseConfigured ? [] : INITIAL_MACHINES
+  );
+  const [incidents, setIncidents] = useState<ShiftIncident[]>(
+    supabaseConfigured ? [] : INITIAL_INCIDENTS
+  );
+  const [tasks, setTasks] = useState<MaintenanceTask[]>(
+    supabaseConfigured ? [] : INITIAL_TASKS
+  );
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>(
-    INITIAL_TIMELINE_EVENTS
+    supabaseConfigured ? [] : INITIAL_TIMELINE_EVENTS
   );
   const [viewedCnc04History, setViewedCnc04History] = useState(false);
 
-  const reportIncident = (input: ReportIncidentInput): ShiftIncident => {
-    const timestamp = formatDemoTimestamp();
-    const nextNum = 2100 + incidents.length + 1;
+  const role: UserRole =
+    dataSourceMode === "supabase" ? authProfile?.role ?? "Operator" : demoRole;
+
+  const setRole = useCallback(
+    (nextRole: UserRole) => {
+      if (dataSourceMode === "demo") {
+        setDemoRole(nextRole);
+      }
+    },
+    [dataSourceMode]
+  );
+
+  const refreshFromDatabase = useCallback(async () => {
+    const client = createSupabaseBrowserClient();
+    if (!client) return;
+
+    setIsLoading(true);
+    setSyncError(null);
+    try {
+      const hydrated = await fetchFactoryPulseState(client);
+      setMachines(hydrated.machines);
+      setIncidents(hydrated.incidents);
+      setTasks(hydrated.tasks);
+      setTimelineEvents(hydrated.timelineEvents);
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Unable to load records from Supabase.";
+      setSyncError(
+        `${message} Verify that 001_initial_schema.sql and 002_auth_profiles_and_rls.sql have been applied and your user has a profile row.`
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const syncAuthAndData = useCallback(async () => {
+    const client = createSupabaseBrowserClient();
+    if (!client) return;
+
+    setAuthLoading(true);
+    setSyncError(null);
+    try {
+      const {
+        data: { user },
+        error: userErr,
+      } = await client.auth.getUser();
+
+      if (userErr || !user) {
+        setAuthProfile(null);
+        setMachines([]);
+        setIncidents([]);
+        setTasks([]);
+        setTimelineEvents([]);
+        setAuthLoading(false);
+        return;
+      }
+
+      const profile = await fetchUserProfile(client, user.id);
+      if (!profile) {
+        setAuthProfile(null);
+        setSyncError(
+          "Signed in, but no matching row was found in public.profiles. Ensure migration 002_auth_profiles_and_rls.sql has been applied."
+        );
+        setAuthLoading(false);
+        return;
+      }
+
+      setAuthProfile(profile);
+      setAuthLoading(false);
+      await refreshFromDatabase();
+    } catch (err) {
+      setSyncError(
+        err instanceof Error
+          ? err.message
+          : "Failed to verify Supabase authentication session."
+      );
+      setAuthLoading(false);
+    }
+  }, [refreshFromDatabase]);
+
+  useEffect(() => {
+    if (!supabaseConfigured) return;
+    const client = createSupabaseBrowserClient();
+    if (!client) return;
+
+    void syncAuthAndData();
+
+    const {
+      data: { subscription },
+    } = client.auth.onAuthStateChange(() => {
+      void syncAuthAndData();
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [supabaseConfigured, syncAuthAndData]);
+
+  const signOut = async () => {
+    const client = createSupabaseBrowserClient();
+    if (!client) return;
+    await client.auth.signOut();
+    setAuthProfile(null);
+    setMachines([]);
+    setIncidents([]);
+    setTasks([]);
+    setTimelineEvents([]);
+  };
+
+  const activeActorDisplay = (fallbackRole: UserRole) => {
+    if (dataSourceMode === "supabase" && authProfile) {
+      return {
+        full: `${authProfile.fullName} (${authProfile.role})`,
+        short: authProfile.fullName,
+        shift: ROLE_PERSONAS[authProfile.role].shift,
+      };
+    }
+    const persona = ROLE_PERSONAS[fallbackRole];
+    return {
+      full: `${persona.name} (${persona.role})`,
+      short: persona.name,
+      shift: persona.shift,
+    };
+  };
+
+  const reportIncident = async (
+    input: ReportIncidentInput
+  ): Promise<ShiftIncident> => {
+    const nowIso = new Date().toISOString();
+    const displayTimestamp = formatIsoForDisplay(nowIso);
+    const nextNum = nextNumericSuffix(
+      incidents.map((i) => i.id),
+      "INC-",
+      2100
+    );
     const newId = `INC-${nextNum}`;
 
     const mockSuggestion = buildMockAISuggestion(
@@ -123,56 +311,47 @@ export function FactoryPulseProvider({
       input.title,
       input.description,
       incidents,
-      timestamp
+      displayTimestamp
     );
+
+    const originalReportText =
+      input.originalReportText?.trim() ||
+      `${input.title.trim()} — ${input.description.trim()}`;
 
     const newIncident: ShiftIncident = {
       id: newId,
       machineId: input.machineId,
       title: input.title,
       description: input.description,
+      originalReportText,
       category: input.category,
       severity: input.severity,
       shift: input.shift,
       reportedBy: input.reportedBy,
-      reportedAt: timestamp,
+      reportedAt: displayTimestamp,
       simulatedSpotReading: input.simulatedSpotReading?.trim() || undefined,
       status: "Open",
       mockSuggestion,
     };
 
-    setIncidents((prev) => [newIncident, ...prev]);
-
-    // Update machine status & simulated vibration reading if numeric value is provided
+    const targetMachine = machines.find((m) => m.id === input.machineId);
     const parsedReading = input.simulatedSpotReading?.match(/(\d+(?:\.\d+)?)/);
-    setMachines((prev) =>
-      prev.map((m) => {
-        if (m.id !== input.machineId) return m;
-        const nextVibration =
-          input.category === "Vibration" && parsedReading
-            ? Number(parsedReading[1])
-            : m.simulatedReadings.vibrationMmS;
-        return {
-          ...m,
-          status:
-            m.status === "Under Maintenance"
-              ? "Under Maintenance"
-              : "Attention Needed",
-          simulatedReadings: {
-            ...m.simulatedReadings,
-            vibrationMmS: nextVibration,
-            lastUpdatedLabel: "Simulated · Just now",
-          },
-        };
-      })
-    );
+    const nextVibration =
+      input.category === "Vibration" && parsedReading
+        ? Number(parsedReading[1])
+        : targetMachine?.simulatedReadings.vibrationMmS ?? 0;
+    const nextMachineStatus =
+      targetMachine?.status === "Under Maintenance"
+        ? "Under Maintenance"
+        : "Attention Needed";
+    const readingsUpdatedLabel = "Simulated · Just now";
 
     const event: TimelineEvent = {
       id: `EVT-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       machineId: input.machineId,
       incidentId: newId,
       type: "Incident Reported",
-      timestamp,
+      timestamp: displayTimestamp,
       shift: input.shift,
       actorName: input.reportedBy.replace(/\s*\(.*\)$/, ""),
       actorRole: role,
@@ -185,20 +364,66 @@ export function FactoryPulseProvider({
       badgeText: `${input.severity} · ${input.category}`,
     };
 
+    const client = createSupabaseBrowserClient();
+    if (client) {
+      setIsSaving(true);
+      setSyncError(null);
+      try {
+        await persistReportedIncident(client, {
+          incident: newIncident,
+          occurredAtIso: nowIso,
+          nextMachineStatus,
+          nextVibrationMmS: nextVibration,
+          readingsUpdatedLabel,
+          timelineEvent: event,
+        });
+      } catch (err) {
+        setSyncError(
+          err instanceof Error
+            ? `Failed to save incident to Supabase: ${err.message}`
+            : "Failed to save incident to Supabase."
+        );
+        setIsSaving(false);
+        throw err;
+      }
+      setIsSaving(false);
+    }
+
+    setIncidents((prev) => [newIncident, ...prev]);
+    setMachines((prev) =>
+      prev.map((m) =>
+        m.id !== input.machineId
+          ? m
+          : {
+              ...m,
+              status: nextMachineStatus,
+              simulatedReadings: {
+                ...m.simulatedReadings,
+                vibrationMmS: nextVibration,
+                lastUpdatedLabel: readingsUpdatedLabel,
+              },
+            }
+      )
+    );
     setTimelineEvents((prev) => [...prev, event]);
     return newIncident;
   };
 
-  const createMaintenanceTask = (
+  const createMaintenanceTask = async (
     input: CreateTaskInput
-  ): MaintenanceTask | null => {
+  ): Promise<MaintenanceTask | null> => {
     const incident = incidents.find((i) => i.id === input.incidentId);
     if (!incident) return null;
 
-    const timestamp = formatDemoTimestamp();
-    const taskNum = 300 + tasks.length + 1;
+    const nowIso = new Date().toISOString();
+    const displayTimestamp = formatIsoForDisplay(nowIso);
+    const taskNum = nextNumericSuffix(
+      tasks.map((t) => t.id),
+      "TSK-",
+      302
+    );
     const newTaskId = `TSK-${taskNum}`;
-    const persona = ROLE_PERSONAS.Supervisor;
+    const actor = activeActorDisplay("Supervisor");
 
     const newTask: MaintenanceTask = {
       id: newTaskId,
@@ -209,36 +434,11 @@ export function FactoryPulseProvider({
       linkedRelatedIncidentIds: input.linkedRelatedIncidentIds,
       priorityLevel: input.priorityLevel,
       assignedTo: input.assignedTo,
-      createdBy: `${persona.name} (Supervisor)`,
-      createdAt: timestamp,
+      createdBy: actor.full,
+      createdAt: displayTimestamp,
       status: "Open",
       aiAssistedMatchAccepted: input.aiAssistedMatchAccepted,
     };
-
-    setTasks((prev) => [newTask, ...prev]);
-
-    setIncidents((prev) =>
-      prev.map((inc) =>
-        inc.id === incident.id
-          ? {
-              ...inc,
-              status: "Task Assigned",
-              linkedTaskId: newTaskId,
-              mockSuggestion: inc.mockSuggestion
-                ? { ...inc.mockSuggestion, reviewedBySupervisor: true }
-                : undefined,
-            }
-          : inc
-      )
-    );
-
-    setMachines((prev) =>
-      prev.map((m) =>
-        m.id === incident.machineId
-          ? { ...m, status: "Under Maintenance" }
-          : m
-      )
-    );
 
     const linkedText =
       input.linkedRelatedIncidentIds.length > 0
@@ -251,9 +451,9 @@ export function FactoryPulseProvider({
       incidentId: incident.id,
       taskId: newTaskId,
       type: "Task Created",
-      timestamp,
-      shift: persona.shift,
-      actorName: persona.name,
+      timestamp: displayTimestamp,
+      shift: actor.shift,
+      actorName: actor.short,
       actorRole: "Supervisor",
       title: `${newTaskId} · ${input.title}`,
       details: `Assigned to ${input.assignedTo}.${linkedText} ${input.instructions}`,
@@ -263,14 +463,79 @@ export function FactoryPulseProvider({
           : "Task Created",
     };
 
+    const updatedSuggestion = incident.mockSuggestion
+      ? { ...incident.mockSuggestion, reviewedBySupervisor: true }
+      : undefined;
+
+    const client = createSupabaseBrowserClient();
+    if (client) {
+      setIsSaving(true);
+      setSyncError(null);
+      try {
+        await persistCreatedTask(client, {
+          task: newTask,
+          createdAtIso: nowIso,
+          updatedSuggestion,
+          timelineEvent: event,
+        });
+      } catch (err) {
+        setSyncError(
+          err instanceof Error
+            ? `Failed to create task in Supabase: ${err.message}`
+            : "Failed to create task in Supabase."
+        );
+        setIsSaving(false);
+        throw err;
+      }
+      setIsSaving(false);
+    }
+
+    setTasks((prev) => [newTask, ...prev]);
+    setIncidents((prev) =>
+      prev.map((inc) =>
+        inc.id === incident.id
+          ? {
+              ...inc,
+              status: "Task Assigned",
+              linkedTaskId: newTaskId,
+              mockSuggestion: updatedSuggestion,
+            }
+          : inc
+      )
+    );
+    setMachines((prev) =>
+      prev.map((m) =>
+        m.id === incident.machineId
+          ? { ...m, status: "Under Maintenance" }
+          : m
+      )
+    );
     setTimelineEvents((prev) => [...prev, event]);
     setViewedCnc04History(true);
     return newTask;
   };
 
-  const startTask = (taskId: string) => {
+  const startTask = async (taskId: string) => {
     const task = tasks.find((t) => t.id === taskId);
     if (!task || task.status !== "Open") return;
+
+    const client = createSupabaseBrowserClient();
+    if (client) {
+      setIsSaving(true);
+      setSyncError(null);
+      try {
+        await persistStartTask(client, taskId, task.incidentId);
+      } catch (err) {
+        setSyncError(
+          err instanceof Error
+            ? `Failed to update task status in Supabase: ${err.message}`
+            : "Failed to update task status in Supabase."
+        );
+        setIsSaving(false);
+        return;
+      }
+      setIsSaving(false);
+    }
 
     setTasks((prev) =>
       prev.map((t) => (t.id === taskId ? { ...t, status: "In Progress" } : t))
@@ -282,58 +547,30 @@ export function FactoryPulseProvider({
     );
   };
 
-  const logRepairNotes = (input: LogRepairInput) => {
+  const logRepairNotes = async (input: LogRepairInput) => {
     const task = tasks.find((t) => t.id === input.taskId);
     if (!task) return;
 
-    const timestamp = formatDemoTimestamp();
-    const persona = ROLE_PERSONAS.Technician;
+    const nowIso = new Date().toISOString();
+    const displayTimestamp = formatIsoForDisplay(nowIso);
+    const actor = activeActorDisplay("Technician");
 
-    setTasks((prev) =>
-      prev.map((t) =>
-        t.id === input.taskId
-          ? {
-              ...t,
-              status: "Pending Verification",
-              repairNote: {
-                technicianName: `${persona.name} (Technician)`,
-                shift: persona.shift,
-                loggedAt: timestamp,
-                inspectionFindings: input.inspectionFindings,
-                rootCause: input.rootCause,
-                repairActions: input.repairActions,
-                postRepairSimulatedCheck: input.postRepairSimulatedCheck,
-              },
-            }
-          : t
-      )
-    );
-
-    setIncidents((prev) =>
-      prev.map((i) =>
-        i.id === task.incidentId
-          ? { ...i, status: "Pending Verification" }
-          : i
-      )
-    );
+    const updatedTask: MaintenanceTask = {
+      ...task,
+      status: "Pending Verification",
+      repairNote: {
+        technicianName: actor.full,
+        shift: actor.shift,
+        loggedAt: displayTimestamp,
+        inspectionFindings: input.inspectionFindings,
+        rootCause: input.rootCause,
+        repairActions: input.repairActions,
+        postRepairSimulatedCheck: input.postRepairSimulatedCheck,
+      },
+    };
 
     const parsedCheck = input.postRepairSimulatedCheck.match(/(\d+(?:\.\d+)?)/);
-    if (parsedCheck) {
-      setMachines((prev) =>
-        prev.map((m) =>
-          m.id === task.machineId
-            ? {
-                ...m,
-                simulatedReadings: {
-                  ...m.simulatedReadings,
-                  vibrationMmS: Number(parsedCheck[1]),
-                  lastUpdatedLabel: "Simulated · Post-repair check",
-                },
-              }
-            : m
-        )
-      );
-    }
+    const nextVibration = parsedCheck ? Number(parsedCheck[1]) : undefined;
 
     const event: TimelineEvent = {
       id: `EVT-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -341,70 +578,106 @@ export function FactoryPulseProvider({
       incidentId: task.incidentId,
       taskId: task.id,
       type: "Repair Logged",
-      timestamp,
-      shift: persona.shift,
-      actorName: persona.name,
+      timestamp: displayTimestamp,
+      shift: actor.shift,
+      actorName: actor.short,
       actorRole: "Technician",
       title: `${task.id} · Inspection & repair notes logged`,
       details: `Findings: ${input.inspectionFindings} | Root cause: ${input.rootCause} | Actions: ${input.repairActions} | Post-repair check: ${input.postRepairSimulatedCheck}`,
       badgeText: "Pending Verification",
     };
 
+    const client = createSupabaseBrowserClient();
+    if (client) {
+      setIsSaving(true);
+      setSyncError(null);
+      try {
+        await persistRepairLog(client, {
+          task: updatedTask,
+          loggedAtIso: nowIso,
+          nextVibrationMmS: nextVibration,
+          timelineEvent: event,
+        });
+      } catch (err) {
+        setSyncError(
+          err instanceof Error
+            ? `Failed to save work log to Supabase: ${err.message}`
+            : "Failed to save work log to Supabase."
+        );
+        setIsSaving(false);
+        return;
+      }
+      setIsSaving(false);
+    }
+
+    setTasks((prev) =>
+      prev.map((t) => (t.id === input.taskId ? updatedTask : t))
+    );
+    setIncidents((prev) =>
+      prev.map((i) =>
+        i.id === task.incidentId
+          ? { ...i, status: "Pending Verification" }
+          : i
+      )
+    );
+    if (typeof nextVibration === "number") {
+      setMachines((prev) =>
+        prev.map((m) =>
+          m.id === task.machineId
+            ? {
+                ...m,
+                simulatedReadings: {
+                  ...m.simulatedReadings,
+                  vibrationMmS: nextVibration,
+                  lastUpdatedLabel: "Simulated · Post-repair check",
+                },
+              }
+            : m
+        )
+      );
+    }
     setTimelineEvents((prev) => [...prev, event]);
   };
 
-  const verifyAndCloseTask = (input: VerifyTaskInput) => {
+  const verifyAndCloseTask = async (input: VerifyTaskInput) => {
     const task = tasks.find((t) => t.id === input.taskId);
     if (!task) return;
 
-    const timestamp = formatDemoTimestamp();
-    const persona = ROLE_PERSONAS.Supervisor;
+    const nowIso = new Date().toISOString();
+    const displayTimestamp = formatIsoForDisplay(nowIso);
+    const actor = activeActorDisplay("Supervisor");
+
+    const updatedTask: MaintenanceTask = {
+      ...task,
+      status: "Verified & Closed",
+      verification: {
+        supervisorName: actor.full,
+        verifiedAt: displayTimestamp,
+        checklistConfirmed: input.checklistConfirmed,
+        verificationNotes: input.verificationNotes,
+      },
+    };
 
     const updatedTasks = tasks.map((t) =>
-      t.id === input.taskId
-        ? {
-            ...t,
-            status: "Verified & Closed" as const,
-            verification: {
-              supervisorName: `${persona.name} (Supervisor)`,
-              verifiedAt: timestamp,
-              checklistConfirmed: input.checklistConfirmed,
-              verificationNotes: input.verificationNotes,
-            },
-          }
-        : t
+      t.id === input.taskId ? updatedTask : t
     );
-
     const updatedIncidents = incidents.map((i) =>
       i.id === task.incidentId
         ? { ...i, status: "Verified & Closed" as const }
         : i
     );
 
-    setTasks(updatedTasks);
-    setIncidents(updatedIncidents);
-
-    // Check if the machine still has any other open incidents or tasks
     const hasRemainingOpen = updatedIncidents.some(
       (i) => i.machineId === task.machineId && i.status !== "Verified & Closed"
     );
     const hasRemainingTasks = updatedTasks.some(
       (t) => t.machineId === task.machineId && t.status !== "Verified & Closed"
     );
-
-    setMachines((prev) =>
-      prev.map((m) => {
-        if (m.id !== task.machineId) return m;
-        return {
-          ...m,
-          status: hasRemainingTasks
-            ? "Under Maintenance"
-            : hasRemainingOpen
-            ? "Attention Needed"
-            : "Operational",
-        };
-      })
-    );
+    const nextMachineStatus = hasRemainingTasks
+      ? "Under Maintenance"
+      : hasRemainingOpen
+      ? "Attention Needed"
+      : "Operational";
 
     const event: TimelineEvent = {
       id: `EVT-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -412,24 +685,58 @@ export function FactoryPulseProvider({
       incidentId: task.incidentId,
       taskId: task.id,
       type: "Verified & Closed",
-      timestamp,
-      shift: persona.shift,
-      actorName: persona.name,
+      timestamp: displayTimestamp,
+      shift: actor.shift,
+      actorName: actor.short,
       actorRole: "Supervisor",
       title: `${task.id} · Supervisor verified repair & closed task`,
       details: input.verificationNotes,
       badgeText: "Verified & Closed",
     };
 
+    const client = createSupabaseBrowserClient();
+    if (client) {
+      setIsSaving(true);
+      setSyncError(null);
+      try {
+        await persistVerificationAndClose(client, {
+          task: updatedTask,
+          verifiedAtIso: nowIso,
+          nextMachineStatus,
+          timelineEvent: event,
+        });
+      } catch (err) {
+        setSyncError(
+          err instanceof Error
+            ? `Failed to save verification record to Supabase: ${err.message}`
+            : "Failed to save verification record to Supabase."
+        );
+        setIsSaving(false);
+        return;
+      }
+      setIsSaving(false);
+    }
+
+    setTasks(updatedTasks);
+    setIncidents(updatedIncidents);
+    setMachines((prev) =>
+      prev.map((m) =>
+        m.id !== task.machineId ? m : { ...m, status: nextMachineStatus }
+      )
+    );
     setTimelineEvents((prev) => [...prev, event]);
   };
 
-  const resetDemoState = () => {
-    setRole("Operator");
+  const resetDemoState = async () => {
+    if (dataSourceMode === "supabase") {
+      await refreshFromDatabase();
+      return;
+    }
     setMachines(INITIAL_MACHINES);
     setIncidents(INITIAL_INCIDENTS);
     setTasks(INITIAL_TASKS);
     setTimelineEvents(INITIAL_TIMELINE_EVENTS);
+    setDemoRole("Operator");
     setViewedCnc04History(false);
   };
 
@@ -466,6 +773,15 @@ export function FactoryPulseProvider({
       value={{
         role,
         setRole,
+        authProfile,
+        authLoading,
+        signOut,
+        dataSourceMode,
+        isLoading,
+        isSaving,
+        syncError,
+        clearSyncError: () => setSyncError(null),
+        refreshFromDatabase,
         machines,
         incidents,
         tasks,

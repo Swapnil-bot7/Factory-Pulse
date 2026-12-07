@@ -124,6 +124,8 @@ export const INITIAL_INCIDENTS: ShiftIncident[] = [
     title: "High-frequency spindle chatter during 4140 steel roughing",
     description:
       "Operator noted rhythmic vibration and audible chatter when ramping spindle above 7,500 RPM on pocket roughing pass. Surface finish showed faint chatter marks.",
+    originalReportText:
+      "High-frequency spindle chatter during 4140 steel roughing — Operator noted rhythmic vibration and audible chatter when ramping spindle above 7,500 RPM on pocket roughing pass. Surface finish showed faint chatter marks.",
     category: "Vibration",
     severity: "Medium",
     shift: "Shift B (14:00–22:00)",
@@ -139,6 +141,8 @@ export const INITIAL_INCIDENTS: ShiftIncident[] = [
     title: "Intermittent table & spindle vibration at 8,500 RPM",
     description:
       "Night shift reported renewed vibration spikes during finishing cuts on housing bracket batch. Vibration subsided after feed override reduced to 80%, flagged for follow-up across shifts.",
+    originalReportText:
+      "Intermittent table & spindle vibration at 8,500 RPM — Night shift reported renewed vibration spikes during finishing cuts on housing bracket batch. Vibration subsided after feed override reduced to 80%, flagged for follow-up across shifts.",
     category: "Vibration",
     severity: "High",
     shift: "Shift C (22:00–06:00)",
@@ -154,6 +158,8 @@ export const INITIAL_INCIDENTS: ShiftIncident[] = [
     title: "Minor hydraulic manifold weep & elevated oil temp",
     description:
       "Slow hydraulic fluid weeping observed near proportional valve block B during continuous stamping run. Drip tray placed; pressure remains within tolerance.",
+    originalReportText:
+      "Minor hydraulic manifold weep & elevated oil temp — Slow hydraulic fluid weeping observed near proportional valve block B during continuous stamping run. Drip tray placed; pressure remains within tolerance.",
     category: "Leak",
     severity: "Medium",
     shift: "Shift C (22:00–06:00)",
@@ -183,6 +189,8 @@ export const INITIAL_INCIDENTS: ShiftIncident[] = [
     title: "Wire feeder tension hesitation on weld seam #4",
     description:
       "Brief wire feed slip triggered arc-fault warning twice during shift changeover. Liner blown clean and spool re-seated.",
+    originalReportText:
+      "Wire feeder tension hesitation on weld seam #4 — Brief wire feed slip triggered arc-fault warning twice during shift changeover. Liner blown clean and spool re-seated.",
     category: "Alignment",
     severity: "Low",
     shift: "Shift A (06:00–14:00)",

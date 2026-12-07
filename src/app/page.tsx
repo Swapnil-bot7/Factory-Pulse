@@ -15,7 +15,7 @@ import { PriorityScoreCard } from "@/components/PriorityScoreCard";
 import { ReportIcon, WrenchIcon } from "@/components/Icons";
 
 export default function OverviewDashboardPage() {
-  const { role, machines, incidents, tasks, timelineEvents } =
+  const { role, machines, incidents, tasks, timelineEvents, dataSourceMode } =
     useFactoryPulse();
   const [expandedMachineId, setExpandedMachineId] = useState<string | null>(
     "CNC-04"
@@ -53,11 +53,16 @@ export default function OverviewDashboardPage() {
             <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
               Shift Operations Overview
             </h1>
-            <SimulatedBadge />
+            <SimulatedBadge
+              label={
+                dataSourceMode === "demo" ? "Demo mode" : "Supabase Connected"
+              }
+            />
           </div>
           <p className="mt-1 text-sm text-slate-600">
-            Live local demo state preserving machine incidents, repairs, and
-            supervisor verifications across shifts.
+            {dataSourceMode === "supabase"
+              ? "Persisting machine incidents, tasks, work logs, and supervisor verifications via Supabase."
+              : "Demo mode: preserving machine incidents, repairs, and verifications in browser memory."}
           </p>
         </div>
 

@@ -280,6 +280,10 @@ export default function MachineDetailsPage() {
                   <p className="mt-1 text-xs leading-relaxed text-slate-600">
                     {inc.description}
                   </p>
+                  <p className="mt-1.5 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-600">
+                    <strong className="text-slate-700">Original report:</strong>{" "}
+                    {inc.originalReportText}
+                  </p>
                   <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
                     <span>
                       {inc.shift} · {inc.reportedBy}

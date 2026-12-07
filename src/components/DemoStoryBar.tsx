@@ -6,7 +6,8 @@ import { useFactoryPulse } from "@/context/FactoryPulseContext";
 import { CheckCircleIcon } from "@/components/Icons";
 
 export function DemoStoryBar() {
-  const { demoProgress, setRole, resetDemoState } = useFactoryPulse();
+  const { demoProgress, setRole, resetDemoState, isSaving, dataSourceMode } =
+    useFactoryPulse();
   const [expanded, setExpanded] = useState(true);
 
   const steps = [
@@ -76,10 +77,11 @@ export function DemoStoryBar() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={resetDemoState}
-            className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+            disabled={isSaving}
+            onClick={() => void resetDemoState()}
+            className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
           >
-            Reset Demo Data
+            {dataSourceMode === "supabase" ? "Refresh DB" : "Reset Demo Data"}
           </button>
           <button
             type="button"
@@ -126,7 +128,9 @@ export function DemoStoryBar() {
                 </div>
                 <Link
                   href={step.href}
-                  onClick={() => setRole(step.targetRole)}
+                  onClick={() => {
+                    if (dataSourceMode === "demo") setRole(step.targetRole);
+                  }}
                   className="shrink-0 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-800 hover:bg-slate-100"
                 >
                   {step.actionLabel}

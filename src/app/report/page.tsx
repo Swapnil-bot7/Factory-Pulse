@@ -30,27 +30,52 @@ const CATEGORIES: IncidentCategory[] = [
 ];
 
 const SEVERITIES: IncidentSeverity[] = ["Low", "Medium", "High", "Critical"];
+const MAX_REPORT_LENGTH = 1500;
+
+interface ExtractedIncidentSuggestion {
+  machineId: string | null;
+  symptom: string | null;
+  component: string | null;
+  severity: IncidentSeverity | null;
+  shift: ShiftName | null;
+  actionAlreadyTaken: string | null;
+}
 
 function ShiftReportFormInner() {
   const searchParams = useSearchParams();
   const initialMachine = searchParams.get("machine") || "CNC-04";
 
-  const { machines, incidents, role, setRole, reportIncident } =
-    useFactoryPulse();
+  const {
+    machines,
+    incidents,
+    role,
+    setRole,
+    authProfile,
+    reportIncident,
+    dataSourceMode,
+    isSaving,
+  } = useFactoryPulse();
 
   const [machineId, setMachineId] = useState(initialMachine);
   const [shift, setShift] = useState<ShiftName>(ROLE_PERSONAS.Operator.shift);
   const [reportedBy, setReportedBy] = useState(
-    `${ROLE_PERSONAS.Operator.name} (Operator)`
+    authProfile
+      ? `${authProfile.fullName} (${authProfile.role})`
+      : `${ROLE_PERSONAS.Operator.name} (Operator)`
   );
   const [category, setCategory] = useState<IncidentCategory>("Vibration");
   const [severity, setSeverity] = useState<IncidentSeverity>("High");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [rawReportText, setRawReportText] = useState("");
   const [simulatedSpotReading, setSimulatedSpotReading] = useState("");
   const [submittedIncident, setSubmittedIncident] =
     useState<ShiftIncident | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
+  const [extracting, setExtracting] = useState(false);
+  const [extractError, setExtractError] = useState<string | null>(null);
+  const [extractedSuggestion, setExtractedSuggestion] =
+    useState<ExtractedIncidentSuggestion | null>(null);
 
   useEffect(() => {
     const paramMachine = searchParams.get("machine");
@@ -59,39 +84,157 @@ function ShiftReportFormInner() {
     }
   }, [searchParams, machines]);
 
+  useEffect(() => {
+    if (authProfile) {
+      setReportedBy(`${authProfile.fullName} (${authProfile.role})`);
+    }
+  }, [authProfile]);
+
+  const canSubmitReport =
+    dataSourceMode === "demo" || role === "Operator";
+
   const handleQuickFillDemo = () => {
-    setRole("Operator");
+    if (dataSourceMode === "demo") {
+      setRole("Operator");
+      setReportedBy("Maya Lin (Operator)");
+    }
+    const demoTitle = "Unusual spindle vibration during aluminum finishing pass";
+    const demoDescription =
+      "Strong cyclic vibration felt through fixture plate at 8,200 RPM with audible spindle hum. Paused cycle and logged for supervisor review.";
     setMachineId("CNC-04");
     setShift("Shift A (06:00–14:00)");
-    setReportedBy("Maya Lin (Operator)");
     setCategory("Vibration");
     setSeverity("High");
-    setTitle("Unusual spindle vibration during aluminum finishing pass");
-    setDescription(
-      "Strong cyclic vibration felt through fixture plate at 8,200 RPM with audible spindle hum. Paused cycle and logged for supervisor review."
+    setTitle(demoTitle);
+    setDescription(demoDescription);
+    setRawReportText(
+      "On Shift A, CNC-04 developed strong cyclic vibration on the spindle and fixture plate at 8,200 RPM during an aluminum finishing pass. High severity. Paused cycle for supervisor review."
     );
     setSimulatedSpotReading("6.4 mm/s RMS (Simulated)");
     setErrorMsg("");
+    setExtractError(null);
+    setExtractedSuggestion(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleExtractWithGemini = async () => {
+    const trimmed = rawReportText.trim();
+    if (trimmed.length < 5) {
+      setExtractError(
+        "Enter at least 5 characters in the raw report box before extracting."
+      );
+      return;
+    }
+
+    setExtracting(true);
+    setExtractError(null);
+
+    try {
+      const response = await fetch("/api/extract-incident", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reportText: trimmed }),
+      });
+
+      const data = (await response.json().catch(() => null)) as {
+        extracted?: ExtractedIncidentSuggestion;
+        error?: string;
+      } | null;
+
+      if (!response.ok || !data?.extracted) {
+        setExtractError(
+          data?.error ||
+            "Gemini extraction is unavailable right now. Continue filling out the form manually."
+        );
+        setExtracting(false);
+        return;
+      }
+
+      const ext = data.extracted;
+      setExtractedSuggestion(ext);
+
+      if (ext.machineId && machines.some((m) => m.id === ext.machineId)) {
+        setMachineId(ext.machineId);
+      }
+      if (ext.shift && SHIFTS.includes(ext.shift)) {
+        setShift(ext.shift);
+      }
+      if (ext.severity && SEVERITIES.includes(ext.severity)) {
+        setSeverity(ext.severity);
+      }
+
+      if (ext.symptom) {
+        const lowerSymptom = ext.symptom.toLowerCase();
+        if (lowerSymptom.includes("vibrat") || lowerSymptom.includes("chatter")) {
+          setCategory("Vibration");
+        } else if (
+          lowerSymptom.includes("heat") ||
+          lowerSymptom.includes("temp") ||
+          lowerSymptom.includes("hot")
+        ) {
+          setCategory("Thermal");
+        } else if (lowerSymptom.includes("leak") || lowerSymptom.includes("weep")) {
+          setCategory("Leak");
+        } else if (lowerSymptom.includes("noise") || lowerSymptom.includes("hum")) {
+          setCategory("Noise");
+        } else if (lowerSymptom.includes("align")) {
+          setCategory("Alignment");
+        } else if (
+          lowerSymptom.includes("electr") ||
+          lowerSymptom.includes("fault")
+        ) {
+          setCategory("Electrical");
+        }
+        setTitle(
+          ext.component ? `${ext.symptom} (${ext.component})` : ext.symptom
+        );
+      }
+
+      const parts: string[] = [];
+      if (ext.symptom) parts.push(`Symptom: ${ext.symptom}`);
+      if (ext.component) parts.push(`Component: ${ext.component}`);
+      if (ext.actionAlreadyTaken) {
+        parts.push(`Action already taken: ${ext.actionAlreadyTaken}`);
+      }
+      if (parts.length > 0) {
+        setDescription(parts.join(" · "));
+      } else if (!description.trim()) {
+        setDescription(trimmed);
+      }
+    } catch {
+      setExtractError(
+        "Network error while contacting Gemini extraction endpoint. Continue filling out the form manually."
+      );
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !description.trim()) {
       setErrorMsg("Please provide both a short summary title and observations.");
       return;
     }
     setErrorMsg("");
-    const created = reportIncident({
-      machineId,
-      shift,
-      reportedBy: reportedBy.trim() || `${ROLE_PERSONAS[role].name} (${role})`,
-      category,
-      severity,
-      title: title.trim(),
-      description: description.trim(),
-      simulatedSpotReading: simulatedSpotReading.trim() || undefined,
-    });
-    setSubmittedIncident(created);
+    try {
+      const created = await reportIncident({
+        machineId,
+        shift,
+        reportedBy: reportedBy.trim() || `${ROLE_PERSONAS[role].name} (${role})`,
+        category,
+        severity,
+        title: title.trim(),
+        description: description.trim(),
+        originalReportText:
+          rawReportText.trim() || `${title.trim()} — ${description.trim()}`,
+        simulatedSpotReading: simulatedSpotReading.trim() || undefined,
+      });
+      setSubmittedIncident(created);
+    } catch {
+      setErrorMsg(
+        "Could not persist report to Supabase. Check the error banner above."
+      );
+    }
   };
 
   const priorMachineIncidents = incidents.filter(
@@ -106,7 +249,11 @@ function ShiftReportFormInner() {
             <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
               Shift Incident Report Form
             </h1>
-            <SimulatedBadge label="Local Demo Form" />
+            <SimulatedBadge
+              label={
+                dataSourceMode === "demo" ? "Demo mode" : "Supabase Persisted"
+              }
+            />
           </div>
           <p className="mt-1 text-sm text-slate-600">
             Log an observation during shift handoff. Submitting creates a
@@ -152,6 +299,13 @@ function ShiftReportFormInner() {
             </div>
           </div>
 
+          <div className="mt-3 rounded border border-emerald-200 bg-white p-2.5 text-xs text-slate-700">
+            <span className="font-semibold uppercase tracking-wide text-slate-500">
+              Preserved Original Report Text:
+            </span>{" "}
+            {submittedIncident.originalReportText}
+          </div>
+
           {submittedIncident.mockSuggestion && (
             <div className="mt-3 rounded-md border border-amber-300 bg-white p-3 text-xs">
               <div className="flex items-center gap-1.5 font-bold text-amber-900">
@@ -185,11 +339,117 @@ function ShiftReportFormInner() {
           onSubmit={handleSubmit}
           className="space-y-4 rounded-lg border border-slate-200 bg-white p-4 shadow-xs sm:p-6 lg:col-span-7"
         >
+          {!canSubmitReport && (
+            <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-950">
+              Signed in as <strong>{role}</strong>. In authenticated Supabase
+              mode, only users with the <strong>Operator</strong> role can
+              submit shift incident reports.
+            </div>
+          )}
           {errorMsg && (
             <div className="rounded border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">
               {errorMsg}
             </div>
           )}
+
+          {/* Raw Shift Report + Gemini Extraction */}
+          <div className="rounded-md border border-slate-200 bg-slate-50 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor="rawReportText"
+                className="block text-xs font-semibold uppercase tracking-wide text-slate-800"
+              >
+                Original Shift Report Text (Preserved Verbatim)
+              </label>
+              <span className="font-mono text-[11px] text-slate-500">
+                {rawReportText.length}/{MAX_REPORT_LENGTH}
+              </span>
+            </div>
+            <textarea
+              id="rawReportText"
+              rows={3}
+              maxLength={MAX_REPORT_LENGTH}
+              value={rawReportText}
+              onChange={(e) => setRawReportText(e.target.value)}
+              placeholder="Paste or type what happened in your own words (e.g. 'On Shift A, CNC-04 spindle started vibrating heavily at 8,200 RPM. High severity. Paused cycle.')"
+              className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none"
+            />
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] text-slate-500">
+                Optional: use Gemini to prefill editable fields below, or skip
+                and enter manually.
+              </span>
+              <button
+                type="button"
+                disabled={extracting || !canSubmitReport}
+                onClick={() => void handleExtractWithGemini()}
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-900 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <SparkleIcon className="h-3.5 w-3.5 text-amber-400" />
+                {extracting ? "Extracting..." : "Extract details with Gemini"}
+              </button>
+            </div>
+
+            {extractError && (
+              <div className="mt-2.5 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                <strong>Manual fallback:</strong> {extractError}
+              </div>
+            )}
+
+            {extractedSuggestion && (
+              <div className="mt-2.5 rounded-md border border-amber-300 bg-white p-3 text-xs">
+                <p className="font-bold text-amber-950">
+                  Gemini-Extracted Suggestions — Review & Edit Below Before
+                  Submitting
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Nothing has been saved yet. Fields not stated in your report
+                  are shown as not specified.
+                </p>
+                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-3">
+                  <div>
+                    <dt className="font-semibold text-slate-600">Machine ID</dt>
+                    <dd className="font-mono text-slate-900">
+                      {extractedSuggestion.machineId ?? "Not stated (null)"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-slate-600">Symptom</dt>
+                    <dd className="text-slate-900">
+                      {extractedSuggestion.symptom ?? "Not stated (null)"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-slate-600">Component</dt>
+                    <dd className="text-slate-900">
+                      {extractedSuggestion.component ?? "Not stated (null)"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-slate-600">Severity</dt>
+                    <dd className="text-slate-900">
+                      {extractedSuggestion.severity ?? "Not stated (null)"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-slate-600">Shift</dt>
+                    <dd className="text-slate-900">
+                      {extractedSuggestion.shift ?? "Not stated (null)"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="font-semibold text-slate-600">
+                      Action Taken
+                    </dt>
+                    <dd className="text-slate-900">
+                      {extractedSuggestion.actionAlreadyTaken ??
+                        "Not stated (null)"}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            )}
+          </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
@@ -352,13 +612,16 @@ function ShiftReportFormInner() {
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
             <span className="text-xs text-slate-500">
-              Saves locally in browser demo state.
+              {dataSourceMode === "supabase"
+                ? "Saves to Supabase and persists across refreshes."
+                : "Demo mode: saves locally in browser memory."}
             </span>
             <button
               type="submit"
-              className="rounded-md bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+              disabled={isSaving || !canSubmitReport}
+              className="rounded-md bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Submit Shift Incident Report
+              {isSaving ? "Saving Report..." : "Submit Shift Incident Report"}
             </button>
           </div>
         </form>
