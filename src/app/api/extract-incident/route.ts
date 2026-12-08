@@ -61,27 +61,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .maybeSingle();
+    if (!user.is_anonymous) {
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .maybeSingle();
 
-    if (profileError || !profile) {
-      return NextResponse.json(
-        { error: "Unable to verify user profile role." },
-        { status: 403 }
-      );
-    }
+      if (profileError || !profile) {
+        return NextResponse.json(
+          { error: "Unable to verify user profile role." },
+          { status: 403 }
+        );
+      }
 
-    if (profile.role !== "operator") {
-      return NextResponse.json(
-        {
-          error:
-            "Only authenticated users with the operator role can use Gemini report extraction.",
-        },
-        { status: 403 }
-      );
+      if (profile.role !== "operator") {
+        return NextResponse.json(
+          { error: "Gemini extraction is only available to operator accounts and guest demo sessions." },
+          { status: 403 }
+        );
+      }
     }
 
     const body = (await request.json().catch(() => null)) as {
@@ -122,6 +121,22 @@ export async function POST(request: NextRequest) {
             "Gemini extraction is unavailable because GEMINI_API_KEY is not configured on the server. You can continue filling out the form manually.",
         },
         { status: 503 }
+      );
+    }
+
+    const { data: allowed, error: limitError } = await supabase.rpc(
+      "consume_gemini_extraction_limit"
+    );
+    if (limitError) {
+      return NextResponse.json(
+        { error: "Gemini rate limiting is unavailable. Apply migration 003 before enabling extraction." },
+        { status: 503 }
+      );
+    }
+    if (!allowed) {
+      return NextResponse.json(
+        { error: "Extraction limit reached. Please wait before trying again." },
+        { status: 429 }
       );
     }
 
