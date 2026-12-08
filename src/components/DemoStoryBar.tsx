@@ -129,7 +129,7 @@ export function DemoStoryBar() {
                 <Link
                   href={step.href}
                   onClick={() => {
-                    if (dataSourceMode === "demo") setRole(step.targetRole);
+                    if (dataSourceMode === "demo" || isAnonymousSession) setRole(step.targetRole);
                   }}
                   className="shrink-0 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-800 hover:bg-slate-100"
                 >
