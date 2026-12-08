@@ -6,7 +6,7 @@ import { useFactoryPulse } from "@/context/FactoryPulseContext";
 import { CheckCircleIcon } from "@/components/Icons";
 
 export function DemoStoryBar() {
-  const { demoProgress, setRole, resetDemoState, isSaving, dataSourceMode } =
+  const { demoProgress, setRole, resetDemoState, isSaving, dataSourceMode, isAnonymousSession } =
     useFactoryPulse();
   const [expanded, setExpanded] = useState(false);
 
@@ -81,7 +81,7 @@ export function DemoStoryBar() {
             onClick={() => void resetDemoState()}
             className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
           >
-            {dataSourceMode === "supabase" ? "Refresh DB" : "Reset Demo Data"}
+            {isAnonymousSession ? "Reset Demo Workspace" : dataSourceMode === "supabase" ? "Refresh DB" : "Reset Demo Data"}
           </button>
           <button
             type="button"
@@ -129,7 +129,7 @@ export function DemoStoryBar() {
                 <Link
                   href={step.href}
                   onClick={() => {
-                    if (dataSourceMode === "demo") setRole(step.targetRole);
+                    if (dataSourceMode === "demo" || isAnonymousSession) setRole(step.targetRole);
                   }}
                   className="shrink-0 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-800 hover:bg-slate-100"
                 >

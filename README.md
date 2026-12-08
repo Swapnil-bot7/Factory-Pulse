@@ -1,115 +1,152 @@
-# FactoryPulse (Milestone 3 · Supabase Auth & Role-Based RLS)
+# FactoryPulse
 
-FactoryPulse is a responsive web application built for a manufacturing hackathon to preserve machine issue history across shifts and help shop-floor teams follow incidents through to verified resolution.
+**FactoryPulse** is an industrial shift-handoff and maintenance continuity app. It helps teams preserve machine incident context from the first operator report through inspection, repair, supervisor verification, and closure.
 
-## Persistence & Auth Modes
+- **Chosen vertical:** Industries — manufacturing operations and industrial maintenance.
+- **Public source repository:** https://github.com/Swapnil-bot7/Factory-Pulse
+- **Live application:** https://factory-pulse-snowy.vercel.app/
 
-1. **Demo mode (No Supabase configured):**
-   - If `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are not set (or still use placeholder values), the app displays a **Demo mode** badge and runs entirely in browser memory with a **Demo Role Switcher** (`Operator`, `Technician`, `Supervisor`). Refreshing resets changes.
-2. **Supabase Authenticated mode:**
-   - When configured, FactoryPulse uses cookie-based sessions via `@supabase/ssr` and requires email-and-password sign-in at `/login` before accessing factory data.
-   - The Demo Role Switcher is replaced by your authenticated user's assigned role from `public.profiles` (`operator`, `technician`, or `supervisor`).
-   - All authenticated users in the factory can read shared machine/incident/timeline history, while Postgres Row Level Security (RLS) restricts writes by role:
-     - **Operator**: read factory records + submit incidents.
-     - **Technician**: read factory records + update assigned maintenance tasks + add/update work logs.
-     - **Supervisor**: read factory records + create/assign maintenance tasks + link related incidents + verify & close completed work.
+## Problem Identified
 
-## Running in Demo Mode (Zero Setup)
+Machine problems can recur across shifts when an operator's observations, earlier incidents, repair notes, and verification results are scattered or lost during handoff. Technicians may restart investigation without useful history, while supervisors have limited visibility into whether work was checked and closed.
+
+FactoryPulse addresses this continuity gap by keeping incident history and work records together in a chronological machine timeline.
+
+## Target Audience
+
+- Machine operators who report abnormal conditions during a shift.
+- Maintenance technicians who inspect equipment and record repairs.
+- Supervisors who connect recurring incidents, assign work, and verify closure.
+- Manufacturing teams that need a clear, reviewable handoff record.
+
+## Proposed Solution
+
+FactoryPulse provides one workflow for reporting, reviewing, repairing, and verifying machine incidents. It retains the operator's original report alongside structured fields, surfaces earlier related incidents for human review, tracks the maintenance task, and records a chronological resolution trail.
+
+The application is a hackathon prototype. It demonstrates workflow continuity; it is not connected to live industrial equipment.
+
+## Approach and Workflow Logic
+
+1. **Operator reports an incident.** The operator selects a machine, shift, category, and severity, then enters a title and observation. A simulated spot reading is optional. The original report text is preserved.
+2. **The report is structured.** Optional Gemini extraction proposes fields explicitly supported by the report. The operator can edit every suggestion. Extraction does not diagnose a root cause or issue maintenance instructions, and it never submits the report automatically. Manual entry remains available.
+3. **Earlier history is reviewed.** The app displays historical incidents and simulated AI match suggestions. A supervisor reviews the matches and chooses which prior incidents to link; suggestions do not create links or tasks on their own.
+4. **A supervisor creates a maintenance task.** The selected incident, linked history, priority, assignee, and instructions are retained together.
+5. **A technician records work.** The technician records inspection findings, root cause, repair actions, and a simulated post-repair check.
+6. **A supervisor verifies and closes the task.** Verification notes and checklist confirmation are recorded.
+7. **The timeline shows the sequence.** Incident, task, repair, and verification events appear in chronological order for the machine.
+
+### Role and data boundaries
+
+- The public demo starts an anonymous Supabase session when Supabase is configured. Its role buttons are **workflow previews**, not secure user identities or authorization.
+- Each guest's demo state is stored in a separate `demo_workspaces` row. Row Level Security (RLS) binds the row to that guest session. Anonymous sessions cannot access the shared normalized factory tables.
+- Optional staff sessions use roles stored in `public.profiles`; RLS policies enforce staff permissions in the database. No staff sign-in page is shown in the public demo.
+- The Gemini API key is used only by the server route. The endpoint validates request size and returned values, checks same-origin browser requests, and applies per-session limits.
+
+## Technology Stack
+
+- **Application:** Next.js 15 App Router, React 19, TypeScript
+- **UI:** Tailwind CSS
+- **Database and sessions:** Supabase Postgres, Supabase Auth anonymous sessions, Row Level Security, `@supabase/ssr`, `@supabase/supabase-js`
+- **AI-assisted report structuring:** Google Gemini through the server-side `@google/genai` SDK
+- **Hosting:** Vercel
+- **Source control:** GitHub
+
+## Main Features and How to Use the App
+
+Open the [live application](https://factory-pulse-snowy.vercel.app/). When connected mode is configured, the app starts a guest demo automatically; there is no sign-in step.
+
+- Use the **Operator / Technician / Supervisor** buttons to preview the workflow from each role's perspective. These buttons are for demonstration only.
+- Go to **Shift Report** to enter an incident. Try the CNC-04 quick-fill example or enter a custom observation.
+- Use Gemini extraction to get editable field suggestions, or fill out the form manually.
+- Visit **Machines** to inspect machine details and prior incidents.
+- Use **Tasks** to review suggestions, create a task, log repair details, and verify closure as the role preview changes.
+- Open the machine **Timeline** to review the recorded sequence.
+- Use **Reset Demo Workspace** to restore the guest's walkthrough data.
+
+The optional Gemini feature requires the server environment variable `GEMINI_API_KEY`. Without it, the report form remains usable manually. Gemini suggestions are not authoritative and require human review.
+
+## Running Locally
+
+### Requirements
+
+- Node.js 20 or later and npm
+- A Supabase project for connected guest workspaces
+- A Google AI Studio Gemini API key for extraction (optional)
+
+### Install and start
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Without `.env.local`, FactoryPulse automatically runs in **Demo mode**.
+Open [http://localhost:3000](http://localhost:3000).
 
-## Supabase Setup & Incremental Migration
+Without Supabase environment variables, the app starts in browser-only Demo mode; changes reset on refresh and Gemini extraction is unavailable. For connected guest workspaces, configure Supabase as below.
 
-### 1. Apply Database Migrations
-- **If you already ran `001_initial_schema.sql`:** Do **not** rerun `001_initial_schema.sql`. Open **Supabase Dashboard -> SQL Editor** and run only [`supabase/migrations/002_auth_profiles_and_rls.sql`](supabase/migrations/002_auth_profiles_and_rls.sql).
-- **If setting up a brand-new database:** Run `001_initial_schema.sql` first, then run `002_auth_profiles_and_rls.sql`.
+### Supabase setup
 
-Migration `002_auth_profiles_and_rls.sql`:
-- Creates `public.profiles` linked to `auth.users` with roles `'operator'`, `'technician'`, and `'supervisor'` (new users default to `'operator'`).
-- Revokes all `anon` access to factory tables and `profiles`, sets explicit `authenticated` grants, drops the old `demo_*` policies, and enforces role-specific RLS policies.
-- Prevents authenticated users from inserting, updating, or changing their own `role` in `public.profiles`.
+1. In the Supabase SQL Editor, apply migrations in order:
+   - `supabase/migrations/001_initial_schema.sql`
+   - `supabase/migrations/002_auth_profiles_and_rls.sql`
+   - `supabase/migrations/003_anonymous_demo_workspaces.sql`
+2. If migrations 001 and 002 are already applied, apply **only** migration 003. Do not rerun the earlier migrations.
+3. In Supabase **Authentication -> Sign In / Providers**, enable **Anonymous sign-ins**. Do not enable Supabase CAPTCHA protection unless the app is updated to display a challenge and send its token; this version does not include that flow. Supabase applies an IP-based anonymous sign-in rate limit by default.
+4. Copy `.env.example` to `.env.local`. In Supabase **Settings -> API**, copy the Project URL and publishable/anon key into:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+5. For Gemini extraction, add `GEMINI_API_KEY` to `.env.local`. Optionally set `GEMINI_MODEL`; the default is `gemini-3.5-flash-lite`.
+6. Restart the development server after changing environment variables.
 
-### 2. Create Test Users & Assign Roles Safely (Supabase Dashboard)
-1. In **Supabase Dashboard -> Authentication -> Users**, click **Add user -> Create new user** and create three test accounts with email & password (check **Auto Confirm User** for quick local testing):
-   - Operator test user (e.g., `operator@factory.local`)
-   - Technician test user (e.g., `technician@factory.local`)
-   - Supervisor test user (e.g., `supervisor@factory.local`)
-2. The `on_auth_user_created` trigger automatically creates a `public.profiles` row for each user with `role = 'operator'`.
-3. Open **Supabase Dashboard -> Table Editor -> `profiles`** (or **SQL Editor**) to assign the Technician and Supervisor roles safely as an admin:
-   ```sql
-   update public.profiles
-   set role = 'technician', full_name = 'Carlos Vega', badge_id = 'TECH-208'
-   where email = 'technician@factory.local';
+Never place `GEMINI_API_KEY` or the Supabase `service_role` key in a `NEXT_PUBLIC_*` variable, browser code, or Git. Do not commit `.env.local`.
 
-   update public.profiles
-   set role = 'supervisor', full_name = 'Priya Nair', badge_id = 'SUP-042'
-   where email = 'supervisor@factory.local';
-   ```
-   *(Users cannot self-assign or elevate roles from the client app.)*
+## Deployment
 
-### 3. Configure Local Environment Variables
-1. Copy `.env.example` to `.env.local`:
-   ```powershell
-   Copy-Item .env.example .env.local
-   ```
-2. In **Supabase Dashboard -> Settings -> API**, copy:
-   - **Project URL** -> `NEXT_PUBLIC_SUPABASE_URL`
-   - **anon / publishable key** -> `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-3. *(Optional, for Gemini extraction)* In **Google AI Studio**, create an API key and add it as a **server-only** variable in `.env.local`:
-   - `GEMINI_API_KEY=<your-key>`
-   - Optional: `GEMINI_MODEL=gemini-3.5-flash-lite` (defaults to `gemini-3.5-flash-lite`)
-4. **Security Warning:** Never place a Supabase `service_role` key or `GEMINI_API_KEY` under `NEXT_PUBLIC_*` or in browser code, and never commit `.env.local`.
+The production demo is hosted at [https://factory-pulse-snowy.vercel.app/](https://factory-pulse-snowy.vercel.app/).
 
-### 4. Start the App
-```bash
-npm run dev
-```
-Open [http://localhost:3000](http://localhost:3000). You will be redirected to `/login` to sign in with one of your test accounts.
+To deploy your own copy:
 
-## Gemini Shift Report Extraction
+1. Import the public GitHub repository into Vercel. Use the repository root as the project root and the Next.js preset.
+2. Add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and server-only `GEMINI_API_KEY` to Vercel Project Environment Variables. `GEMINI_MODEL` is optional.
+3. Apply the Supabase migrations and enable Anonymous sign-ins as described above.
+4. In Supabase Auth URL Configuration, set the deployed app as the Site URL. Add the deployed URL and any required preview/local URLs to Redirect URLs if using staff authentication redirects.
+5. Deploy and open the live URL. Confirm that the guest role switcher appears, a report can be submitted, and Gemini extraction either returns editable suggestions or a clear manual-entry fallback.
 
-- Available on `/report` for authenticated **Operator** accounts (`POST /api/extract-incident`).
-- Uses `@google/genai` on the server only with structured JSON output (`machineId`, `symptom`, `component`, `severity`, `shift`, `actionAlreadyTaken`), returning `null` for unstated fields and validating enums/machine IDs on the server.
-- Extracted fields are shown as editable suggestions; nothing is saved until the Operator reviews and clicks **Submit Shift Incident Report**.
-- The exact original report text is preserved in `incidents.original_report_text` and displayed in incident details.
-- If `GEMINI_API_KEY` is missing, the model fails, or the app is in Demo mode, a fallback message is shown and manual entry continues working normally.
+Vercel's normal Next.js defaults are suitable: install with `npm install`, build with `npm run build`, and leave Output Directory at its default.
 
-## Deploying to Vercel
+## Assumptions and Limitations
 
-FactoryPulse uses standard Next.js App Router structure (`src/app/`, `src/middleware.ts`, server route `src/app/api/extract-incident/route.ts`) and deploys directly to Vercel.
+- Machine readings and the CNC-04 walkthrough are simulated. The app does not ingest PLC, SCADA, sensor, or CMMS data.
+- Historical match suggestions are mock/demo suggestions, not a trained predictive-maintenance model.
+- Gemini extracts explicitly supported report fields only. It can make mistakes, so staff must review suggestions; manual entry is the fallback.
+- The public role switcher previews workflows. It must not be presented as production authentication or access control.
+- Anonymous workspaces are tied to the browser's Supabase session. Clearing browser storage, using a different browser/device, or losing the guest session creates a different workspace.
+- Demo data is not a safety system and must not be used to make real machine operation or maintenance decisions.
 
-### 1. Vercel Project & Build Settings
-- **Framework Preset:** Next.js
-- **Build Command:** `npm run build`
-- **Install Command:** `npm install`
-- **Output Directory:** Leave as default (`.next`)
+## Verification and Testing
 
-### 2. Configure Vercel Environment Variables
-In **Vercel -> Project Settings -> Environment Variables**, add:
-- `NEXT_PUBLIC_SUPABASE_URL` — your Supabase Project URL
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` — your Supabase anon / publishable key
-- `GEMINI_API_KEY` — your Google AI Studio Gemini API key (server-side only; **never** prefix with `NEXT_PUBLIC_`)
-- `GEMINI_MODEL` *(optional)* — defaults to `gemini-3.5-flash-lite`
-
-> **Security:** Never add a Supabase `service_role` key to Vercel environment variables for this app or commit `.env.local`.
-
-### 3. Configure Supabase Auth & Redirect URLs for Your Deployed URL
-In **Supabase Dashboard -> Authentication -> URL Configuration**:
-- Set **Site URL** to your deployed Vercel URL (for example, `https://your-app.vercel.app`).
-- Under **Redirect URLs**, add:
-  - `https://your-app.vercel.app/**`
-  - `https://*-your-team-or-user.vercel.app/**` *(optional, if using Vercel Preview Deployments)*
-  - `http://localhost:3000/**` *(to keep local development working)*
-
-## Available Checks
+Run the repository checks locally:
 
 ```bash
 npm run typecheck
 npm run lint
 npm run build
 ```
+
+Before submission, verify these workflows on the deployed app and record screenshots or a short screen recording as evidence:
+
+- [ ] Open the live URL in a fresh/private browser and confirm no sign-in page appears.
+- [ ] Switch among all three role previews and complete the CNC-04 report → task → repair → supervisor verification → timeline walkthrough.
+- [ ] Refresh the page and confirm the same guest workspace persists; use another private session and confirm it gets a separate workspace.
+- [ ] Submit a custom report manually and confirm the original text is retained.
+- [ ] Try Gemini extraction with a valid report; verify fields remain editable and no report is submitted until the operator submits it.
+- [ ] Try an empty/too-short report, a report over the character limit, a Gemini failure, and a rate-limited request; confirm clear errors and manual entry fallback.
+- [ ] Confirm anonymous visitors cannot access the shared normalized factory tables, and verify the server key is absent from browser bundles and client-visible environment variables.
+- [ ] Check keyboard operation, visible focus, readable contrast, narrow mobile layout, and desktop layout.
+
+The optional staff account RLS path uses database roles; the public demo role switcher is only a workflow preview.
+
+## Submission Links
+
+- **GitHub repository:** [Swapnil-bot7/Factory-Pulse](https://github.com/Swapnil-bot7/Factory-Pulse)
+- **Live application:** [factory-pulse-snowy.vercel.app](https://factory-pulse-snowy.vercel.app/)

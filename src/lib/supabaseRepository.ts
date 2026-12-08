@@ -604,3 +604,76 @@ export async function persistVerificationAndClose(
   });
   if (evtErr) throw new Error(evtErr.message);
 }
+
+
+export interface DemoWorkspaceState {
+  version: 1;
+  role: UserRole;
+  viewedCnc04History: boolean;
+  machines: Machine[];
+  incidents: ShiftIncident[];
+  tasks: MaintenanceTask[];
+  timelineEvents: TimelineEvent[];
+}
+
+function isDemoWorkspaceState(value: unknown): value is DemoWorkspaceState {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Partial<DemoWorkspaceState>;
+  const validRole =
+    candidate.role === "Operator" ||
+    candidate.role === "Technician" ||
+    candidate.role === "Supervisor";
+  const objectArray = (items: unknown) =>
+    Array.isArray(items) &&
+    items.every((item) => item !== null && typeof item === "object");
+
+  return (
+    candidate.version === 1 &&
+    validRole &&
+    typeof candidate.viewedCnc04History === "boolean" &&
+    objectArray(candidate.machines) &&
+    objectArray(candidate.incidents) &&
+    objectArray(candidate.tasks) &&
+    objectArray(candidate.timelineEvents)
+  );
+}
+
+/**
+ * Anonymous users persist a private demo snapshot instead of touching the
+ * shared normalized factory tables. RLS limits each row to its auth.uid().
+ */
+export async function fetchDemoWorkspace(
+  client: SupabaseClient,
+  userId: string
+): Promise<DemoWorkspaceState | null> {
+  const { data, error } = await client
+    .from("demo_workspaces")
+    .select("state")
+    .eq("owner_id", userId)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  if (!isDemoWorkspaceState(data.state)) {
+    throw new Error("The saved demo workspace has an unsupported format.");
+  }
+
+  return data.state;
+}
+
+export async function saveDemoWorkspace(
+  client: SupabaseClient,
+  userId: string,
+  state: DemoWorkspaceState
+): Promise<void> {
+  const { error } = await client.from("demo_workspaces").upsert(
+    {
+      owner_id: userId,
+      state,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "owner_id" }
+  );
+
+  if (error) throw new Error(error.message);
+}
