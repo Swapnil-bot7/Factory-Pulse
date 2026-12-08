@@ -14,7 +14,6 @@ import {
   TimelineIcon,
   WrenchIcon,
 } from "@/components/Icons";
-import { SimulatedBadge } from "@/components/StatusBadges";
 import { DemoStoryBar } from "@/components/DemoStoryBar";
 
 const NAV_ITEMS = [
@@ -68,7 +67,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-slate-100 text-slate-900">
       {/* Top Industrial Bar */}
       <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950 text-slate-100">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <div className="flex items-center gap-3">
             <Link href="/" className="flex items-center gap-2.5">
               <div className="flex h-8 w-8 items-center justify-center rounded-md bg-amber-500 text-slate-950">
@@ -175,7 +174,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Main Layout: Desktop Sidebar + Content */}
-      <div className="mx-auto flex max-w-7xl">
+      <div className="flex w-full">
         <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white md:block">
           <div className="sticky top-[57px] flex h-[calc(100vh-57px)] flex-col justify-between p-4">
             <nav className="space-y-1" aria-label="Primary navigation">
@@ -226,28 +225,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               })}
             </nav>
 
-            <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-              <SimulatedBadge
-                label={
-                  dataSourceMode === "demo"
-                    ? "Demo mode (Browser Only)"
-                    : "Supabase Authenticated"
-                }
-              />
-              <div>
-                <p className="font-semibold text-slate-800">
-                  {dataSourceMode === "supabase"
-                    ? `${role}: ${authProfile?.fullName || authProfile?.email || "Signed out"}`
-                    : `Demo Role: ${persona.role} (${persona.name})`}
-                </p>
-                <p className="mt-1 leading-relaxed text-slate-600">
-                  {persona.permissionsSummary}
-                </p>
-              </div>
-              <p className="border-t border-slate-200 pt-2 text-[11px] text-slate-500">
-                {dataSourceMode === "demo"
-                  ? "Demo mode: Supabase is not configured. Changes stay in browser memory and reset on refresh. Role switcher is for demo preview only, not secure auth."
-                  : "Authenticated via Supabase Auth. Role permissions are enforced by Postgres Row Level Security."}
+            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+              <p className="font-semibold text-slate-800">
+                {dataSourceMode === "supabase"
+                  ? `${role}: ${authProfile?.fullName || authProfile?.email || "Signed out"}`
+                  : `Demo Role: ${persona.role} (${persona.name})`}
+              </p>
+              <p className="leading-relaxed text-slate-600">
+                {persona.permissionsSummary}
               </p>
             </div>
           </div>
