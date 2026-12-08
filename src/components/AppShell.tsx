@@ -210,7 +210,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </>
       )}
 
-      <main className="mx-auto min-w-0 w-full max-w-6xl px-4 pb-10 pt-6 sm:px-6">
+      <main className="mx-auto min-w-0 w-full max-w-[1680px] px-4 pb-10 pt-6 sm:px-6 xl:px-8">
         {syncError && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
             <span><strong>Supabase sync error:</strong> {syncError}</span>
