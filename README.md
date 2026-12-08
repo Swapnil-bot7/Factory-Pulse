@@ -3,7 +3,7 @@
 **FactoryPulse** is an industrial shift-handoff and maintenance continuity app. It helps teams preserve machine incident context from the first operator report through inspection, repair, supervisor verification, and closure.
 
 - **Chosen vertical:** Industries — manufacturing operations and industrial maintenance.
-- **Public source repository:** https://github.com/Swapnil-bot7/Factory-Pulse
+- **Source repository:** https://github.com/Swapnil-bot7/Factory-Pulse
 - **Live application:** https://factory-pulse-snowy.vercel.app/
 
 ## Problem Identified
@@ -53,15 +53,14 @@ The application is a hackathon prototype. It demonstrates workflow continuity; i
 
 ## Main Features and How to Use the App
 
-Open the [live application](https://factory-pulse-snowy.vercel.app/). When connected mode is configured, the app starts a guest demo automatically; there is no sign-in step.
+Open the [live application](https://factory-pulse-snowy.vercel.app/). When connected mode is configured, the app starts a guest workspace automatically; there is no sign-in step.
 
-- Use the **Operator / Technician / Supervisor** buttons to preview the workflow from each role's perspective. These buttons are for demonstration only.
+- Use the **Operator / Technician / Supervisor** buttons in the upper-right header to preview the workflow from each role's perspective. These buttons are workflow previews, not staff accounts. Open the left navigation with the hamburger button.
 - Go to **Shift Report** to enter an incident. Try the CNC-04 quick-fill example or enter a custom observation.
 - Use Gemini extraction to get editable field suggestions, or fill out the form manually.
 - Visit **Machines** to inspect machine details and prior incidents.
 - Use **Tasks** to review suggestions, create a task, log repair details, and verify closure as the role preview changes.
 - Open the machine **Timeline** to review the recorded sequence.
-- Use **Reset Demo Workspace** to restore the guest's walkthrough data.
 
 The optional Gemini feature requires the server environment variable `GEMINI_API_KEY`. Without it, the report form remains usable manually. Gemini suggestions are not authoritative and require human review.
 
@@ -106,7 +105,7 @@ The production demo is hosted at [https://factory-pulse-snowy.vercel.app/](https
 
 To deploy your own copy:
 
-1. Import the public GitHub repository into Vercel. Use the repository root as the project root and the Next.js preset.
+1. Import the GitHub repository into Vercel. Use the repository root as the project root and the Next.js preset.
 2. Add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and server-only `GEMINI_API_KEY` to Vercel Project Environment Variables. `GEMINI_MODEL` is optional.
 3. Apply the Supabase migrations and enable Anonymous sign-ins as described above.
 4. In Supabase Auth URL Configuration, set the deployed app as the Site URL. Add the deployed URL and any required preview/local URLs to Redirect URLs if using staff authentication redirects.
@@ -116,7 +115,7 @@ Vercel's normal Next.js defaults are suitable: install with `npm install`, build
 
 ## Assumptions and Limitations
 
-- Machine readings and the CNC-04 walkthrough are simulated. The app does not ingest PLC, SCADA, sensor, or CMMS data.
+- Machine readings and the seeded CNC-04 incident history are simulated. The app does not ingest PLC, SCADA, sensor, or CMMS data.
 - Historical match suggestions are mock/demo suggestions, not a trained predictive-maintenance model.
 - Gemini extracts explicitly supported report fields only. It can make mistakes, so staff must review suggestions; manual entry is the fallback.
 - The public role switcher previews workflows. It must not be presented as production authentication or access control.
@@ -136,7 +135,7 @@ npm run build
 Before submission, verify these workflows on the deployed app and record screenshots or a short screen recording as evidence:
 
 - [ ] Open the live URL in a fresh/private browser and confirm no sign-in page appears.
-- [ ] Switch among all three role previews and complete the CNC-04 report → task → repair → supervisor verification → timeline walkthrough.
+- [ ] Switch among all three role previews and complete the CNC-04 report → task → repair → supervisor verification → timeline workflow.
 - [ ] Refresh the page and confirm the same guest workspace persists; use another private session and confirm it gets a separate workspace.
 - [ ] Submit a custom report manually and confirm the original text is retained.
 - [ ] Try Gemini extraction with a valid report; verify fields remain editable and no report is submitted until the operator submits it.
