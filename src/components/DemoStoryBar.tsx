@@ -28,7 +28,7 @@ export function DemoStoryBar() {
   const completedCount = steps.filter((step) => step.done).length;
 
   return (
-    <div className="fixed bottom-20 right-4 z-40 w-[min(22rem,calc(100vw-2rem))] md:bottom-5 md:right-6">
+    <div className={`fixed bottom-20 right-4 z-40 ${expanded ? "w-[min(22rem,calc(100vw-2rem))]" : "w-fit max-w-[calc(100vw-2rem)]"} md:bottom-5 md:right-6`}>
       {expanded ? (
         <section className="overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-slate-200" aria-label="CNC-04 walkthrough">
           <div className="flex items-start justify-between gap-3 px-4 pt-4">
@@ -67,7 +67,7 @@ export function DemoStoryBar() {
           )}
         </section>
       ) : (
-        <button type="button" onClick={() => setExpanded(true)} aria-label={`Open walkthrough, ${completedCount} of 6 steps complete`} className="flex w-full items-center gap-3 rounded-full bg-slate-900 px-4 py-3 text-left text-sm font-medium text-white shadow-lg transition hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">
+        <button type="button" onClick={() => setExpanded(true)} aria-label={`Open walkthrough, ${completedCount} of 6 steps complete`} className="inline-flex items-center gap-3 rounded-full bg-slate-900 px-4 py-3 text-left text-sm font-medium text-white shadow-lg transition hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">
           <span className="min-w-0 flex-1">Walkthrough {completedCount}/6</span>
           <span className="h-1.5 w-16 overflow-hidden rounded-full bg-white/20"><span className="block h-full rounded-full bg-emerald-400" style={{ width: `${(completedCount / 6) * 100}%` }} /></span>
         </button>
