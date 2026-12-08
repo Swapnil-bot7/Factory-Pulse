@@ -61,9 +61,6 @@ export default function LandingPage() {
             <PulseMark />
             <span className="text-lg font-bold tracking-tight">FactoryPulse</span>
           </Link>
-          <Link href="/dashboard" className="inline-flex min-h-10 items-center rounded-full border border-slate-300 px-4 text-sm font-semibold text-slate-800 transition hover:border-slate-500 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">
-            Open Live Demo <span className="ml-2" aria-hidden="true">→</span>
-          </Link>
         </header>
 
         <div className="flex flex-1 flex-col justify-center px-5 py-12 sm:px-10 sm:py-14">
@@ -74,7 +71,7 @@ export default function LandingPage() {
               Turn machine issue reports into tracked repairs and verified handoffs—so every shift knows what happened and what’s next.
             </p>
             <Link href="/dashboard" className="mt-8 inline-flex min-h-12 items-center justify-center rounded-lg bg-orange-500 px-6 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-orange-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700">
-              Explore the Demo <span className="ml-2" aria-hidden="true">→</span>
+              Explore
             </Link>
           </section>
 
@@ -101,9 +98,6 @@ export default function LandingPage() {
           </section>
         </div>
 
-        <footer className="border-t border-slate-200 bg-slate-50 px-5 py-4 text-center text-sm text-slate-600">
-          Built for operators, technicians, and supervisors.
-        </footer>
       </div>
     </main>
   );
