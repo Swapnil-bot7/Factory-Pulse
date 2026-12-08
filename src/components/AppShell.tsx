@@ -64,7 +64,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ).length;
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900">
+    <div className="min-h-screen bg-slate-50 text-slate-900">
       {/* Top Industrial Bar */}
       <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950 text-slate-100">
         <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
