@@ -73,9 +73,6 @@ export default function OverviewDashboardPage() {
       </div>
 
       {/* Role Context Banner */}
-      <p className="text-xs text-slate-500">
-        Workspace for <span className="font-semibold text-slate-700">{role}</span>
-      </p>
 
       {/* KPI Grid */}
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -85,9 +82,6 @@ export default function OverviewDashboardPage() {
           </p>
           <p className="mt-2 text-3xl font-semibold tabular-nums text-slate-900">
             {openIncidents.length}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Simulated across 3 shifts
           </p>
         </div>
 
