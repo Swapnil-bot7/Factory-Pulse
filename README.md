@@ -91,7 +91,7 @@ Without Supabase environment variables, the app starts in browser-only Demo mode
    - `supabase/migrations/002_auth_profiles_and_rls.sql`
    - `supabase/migrations/003_anonymous_demo_workspaces.sql`
 2. If migrations 001 and 002 are already applied, apply **only** migration 003. Do not rerun the earlier migrations.
-3. In Supabase **Authentication -> Sign In / Providers**, enable **Anonymous sign-ins**. Keep CAPTCHA protection enabled if available.
+3. In Supabase **Authentication -> Sign In / Providers**, enable **Anonymous sign-ins**. Do not enable Supabase CAPTCHA protection unless the app is updated to display a challenge and send its token; this version does not include that flow. Supabase applies an IP-based anonymous sign-in rate limit by default.
 4. Copy `.env.example` to `.env.local`. In Supabase **Settings -> API**, copy the Project URL and publishable/anon key into:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
