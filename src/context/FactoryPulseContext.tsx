@@ -6,6 +6,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
@@ -21,6 +22,7 @@ import {
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
 import {
+  fetchDemoWorkspace,
   fetchFactoryPulseState,
   fetchUserProfile,
   formatIsoForDisplay,
@@ -29,6 +31,8 @@ import {
   persistReportedIncident,
   persistStartTask,
   persistVerificationAndClose,
+  saveDemoWorkspace,
+  DemoWorkspaceState,
   UserProfileRecord,
 } from "@/lib/supabaseRepository";
 import {
@@ -96,6 +100,7 @@ interface FactoryPulseContextValue {
   setRole: (role: UserRole) => void;
   authProfile: UserProfileRecord | null;
   authLoading: boolean;
+  isAnonymousSession: boolean;
   signOut: () => Promise<void>;
   dataSourceMode: DataSourceMode;
   isLoading: boolean;
@@ -147,6 +152,9 @@ export function FactoryPulseProvider({
   );
   const [authLoading, setAuthLoading] = useState<boolean>(supabaseConfigured);
   const [authProfile, setAuthProfile] = useState<UserProfileRecord | null>(null);
+  const [isAnonymousSession, setIsAnonymousSession] = useState(false);
+  const [workspaceReady, setWorkspaceReady] = useState(false);
+  const syncingRef = useRef(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -167,15 +175,17 @@ export function FactoryPulseProvider({
   const [viewedCnc04History, setViewedCnc04History] = useState(false);
 
   const role: UserRole =
-    dataSourceMode === "supabase" ? authProfile?.role ?? "Operator" : demoRole;
+    dataSourceMode === "supabase" && !isAnonymousSession
+      ? authProfile?.role ?? "Operator"
+      : demoRole;
 
   const setRole = useCallback(
     (nextRole: UserRole) => {
-      if (dataSourceMode === "demo") {
+      if (dataSourceMode === "demo" || isAnonymousSession) {
         setDemoRole(nextRole);
       }
     },
-    [dataSourceMode]
+    [dataSourceMode, isAnonymousSession]
   );
 
   const refreshFromDatabase = useCallback(async () => {
@@ -185,6 +195,18 @@ export function FactoryPulseProvider({
     setIsLoading(true);
     setSyncError(null);
     try {
+      if (isAnonymousSession && authProfile) {
+        const workspace = await fetchDemoWorkspace(client, authProfile.id);
+        if (workspace) {
+          setDemoRole(workspace.role);
+          setViewedCnc04History(workspace.viewedCnc04History);
+          setMachines(workspace.machines);
+          setIncidents(workspace.incidents);
+          setTasks(workspace.tasks);
+          setTimelineEvents(workspace.timelineEvents);
+        }
+        return;
+      }
       const hydrated = await fetchFactoryPulseState(client);
       setMachines(hydrated.machines);
       setIncidents(hydrated.incidents);
@@ -196,18 +218,21 @@ export function FactoryPulseProvider({
           ? err.message
           : "Unable to load records from Supabase.";
       setSyncError(
-        `${message} Verify that 001_initial_schema.sql and 002_auth_profiles_and_rls.sql have been applied and your user has a profile row.`
+        `${message} Verify migrations 001, 002, and 003 are applied and your profile/workspace is available.`
       );
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [isAnonymousSession, authProfile]);
 
   const syncAuthAndData = useCallback(async () => {
     const client = createSupabaseBrowserClient();
     if (!client) return;
 
+    if (syncingRef.current) return;
+    syncingRef.current = true;
     setAuthLoading(true);
+    setWorkspaceReady(false);
     setSyncError(null);
     try {
       const {
@@ -215,13 +240,13 @@ export function FactoryPulseProvider({
         error: userErr,
       } = await client.auth.getUser();
 
-      if (userErr || !user) {
-        setAuthProfile(null);
-        setMachines([]);
-        setIncidents([]);
-        setTasks([]);
-        setTimelineEvents([]);
-        setAuthLoading(false);
+      if (userErr) throw new Error(userErr.message);
+      if (!user) {
+        const { error: guestError } = await client.auth.signInAnonymously();
+        if (guestError) {
+          setSyncError(`Guest session could not start: ${guestError.message}. Enable anonymous sign-ins in Supabase Authentication settings.`);
+          setAuthLoading(false);
+        }
         return;
       }
 
@@ -236,6 +261,32 @@ export function FactoryPulseProvider({
       }
 
       setAuthProfile(profile);
+      if (user.is_anonymous) {
+        const workspace = await fetchDemoWorkspace(client, user.id);
+        const initialState: DemoWorkspaceState = workspace ?? {
+          version: 1,
+          role: "Operator",
+          viewedCnc04History: false,
+          machines: INITIAL_MACHINES,
+          incidents: INITIAL_INCIDENTS,
+          tasks: INITIAL_TASKS,
+          timelineEvents: INITIAL_TIMELINE_EVENTS,
+        };
+        if (!workspace) await saveDemoWorkspace(client, user.id, initialState);
+        setIsAnonymousSession(true);
+        setDemoRole(initialState.role);
+        setViewedCnc04History(initialState.viewedCnc04History);
+        setMachines(initialState.machines);
+        setIncidents(initialState.incidents);
+        setTasks(initialState.tasks);
+        setTimelineEvents(initialState.timelineEvents);
+        setWorkspaceReady(true);
+        setAuthLoading(false);
+        return;
+      }
+
+      setIsAnonymousSession(false);
+      setWorkspaceReady(false);
       setAuthLoading(false);
       await refreshFromDatabase();
     } catch (err) {
@@ -245,6 +296,8 @@ export function FactoryPulseProvider({
           : "Failed to verify Supabase authentication session."
       );
       setAuthLoading(false);
+    } finally {
+      syncingRef.current = false;
     }
   }, [refreshFromDatabase]);
 
@@ -265,6 +318,30 @@ export function FactoryPulseProvider({
       subscription.unsubscribe();
     };
   }, [supabaseConfigured, syncAuthAndData]);
+
+  useEffect(() => {
+    if (!isAnonymousSession || !workspaceReady || !authProfile) return;
+    const client = createSupabaseBrowserClient();
+    if (!client) return;
+    const snapshot: DemoWorkspaceState = {
+      version: 1,
+      role: demoRole,
+      viewedCnc04History,
+      machines,
+      incidents,
+      tasks,
+      timelineEvents,
+    };
+    const timer = window.setTimeout(() => {
+      setIsSaving(true);
+      void saveDemoWorkspace(client, authProfile.id, snapshot)
+        .catch((err: unknown) => {
+          setSyncError(err instanceof Error ? err.message : "Unable to save demo workspace.");
+        })
+        .finally(() => setIsSaving(false));
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [isAnonymousSession, workspaceReady, authProfile, demoRole, viewedCnc04History, machines, incidents, tasks, timelineEvents]);
 
   const signOut = async () => {
     const client = createSupabaseBrowserClient();
@@ -365,7 +442,7 @@ export function FactoryPulseProvider({
     };
 
     const client = createSupabaseBrowserClient();
-    if (client) {
+    if (client && !isAnonymousSession) {
       setIsSaving(true);
       setSyncError(null);
       try {
@@ -468,7 +545,7 @@ export function FactoryPulseProvider({
       : undefined;
 
     const client = createSupabaseBrowserClient();
-    if (client) {
+    if (client && !isAnonymousSession) {
       setIsSaving(true);
       setSyncError(null);
       try {
@@ -520,7 +597,7 @@ export function FactoryPulseProvider({
     if (!task || task.status !== "Open") return;
 
     const client = createSupabaseBrowserClient();
-    if (client) {
+    if (client && !isAnonymousSession) {
       setIsSaving(true);
       setSyncError(null);
       try {
@@ -588,7 +665,7 @@ export function FactoryPulseProvider({
     };
 
     const client = createSupabaseBrowserClient();
-    if (client) {
+    if (client && !isAnonymousSession) {
       setIsSaving(true);
       setSyncError(null);
       try {
@@ -695,7 +772,7 @@ export function FactoryPulseProvider({
     };
 
     const client = createSupabaseBrowserClient();
-    if (client) {
+    if (client && !isAnonymousSession) {
       setIsSaving(true);
       setSyncError(null);
       try {
@@ -728,7 +805,7 @@ export function FactoryPulseProvider({
   };
 
   const resetDemoState = async () => {
-    if (dataSourceMode === "supabase") {
+    if (dataSourceMode === "supabase" && !isAnonymousSession) {
       await refreshFromDatabase();
       return;
     }
@@ -775,6 +852,7 @@ export function FactoryPulseProvider({
         setRole,
         authProfile,
         authLoading,
+        isAnonymousSession,
         signOut,
         dataSourceMode,
         isLoading,
