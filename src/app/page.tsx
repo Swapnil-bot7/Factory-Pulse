@@ -1,3 +1,7 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -53,9 +57,18 @@ function FeatureIcon({ type }: { type: string }) {
 }
 
 export default function LandingPage() {
+  const router = useRouter();
+  const [isOpeningDemo, setIsOpeningDemo] = useState(false);
+
+  const openDemo = () => {
+    if (isOpeningDemo) return;
+    setIsOpeningDemo(true);
+    window.setTimeout(() => router.push("/dashboard"), 450);
+  };
+
   return (
-    <main className="h-dvh overflow-hidden bg-slate-100 px-3 py-3 text-slate-900 sm:px-6 sm:py-6">
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-[1360px] flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm">
+    <main className="h-dvh w-full overflow-hidden bg-white text-slate-900">
+      <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-white">
         <header className="flex items-center justify-between gap-4 border-b border-slate-200 px-4 py-3 sm:px-9 sm:py-3">
           <Link href="/" className="flex items-center gap-3" aria-label="FactoryPulse home">
             <PulseMark />
@@ -70,9 +83,21 @@ export default function LandingPage() {
             <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
               Turn machine issue reports into tracked repairs and verified handoffs—so every shift knows what happened and what’s next.
             </p>
-            <Link href="/dashboard" className="mt-5 inline-flex min-h-10 items-center justify-center rounded-lg bg-orange-500 px-6 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-orange-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700">
-              Explore
-            </Link>
+            <button
+              type="button"
+              onClick={openDemo}
+              disabled={isOpeningDemo}
+              aria-busy={isOpeningDemo}
+              className="mt-5 inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-orange-500 px-6 text-sm font-semibold text-slate-950 shadow-sm transition-all duration-300 hover:bg-orange-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 active:scale-95 disabled:cursor-wait disabled:bg-orange-400"
+            >
+              {isOpeningDemo && (
+                <svg viewBox="0 0 24 24" className="h-4 w-4 motion-safe:animate-spin" fill="none" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+                  <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                </svg>
+              )}
+              <span aria-live="polite">{isOpeningDemo ? "Opening..." : "Explore"}</span>
+            </button>
           </section>
 
           <section className="mx-auto mt-7 w-full max-w-5xl" aria-label="FactoryPulse workflow">
