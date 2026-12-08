@@ -34,6 +34,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setRole,
     authProfile,
     authLoading,
+    isAnonymousSession,
     signOut,
     incidents,
     tasks,
@@ -52,7 +53,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const handleSignOut = async () => {
     await signOut();
-    router.push("/login");
+    router.push("/");
     router.refresh();
   };
 
@@ -96,7 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Authenticated Role Badge OR Demo Role Switcher */}
-          {dataSourceMode === "supabase" ? (
+          {dataSourceMode === "supabase" && !isAnonymousSession && authProfile ? (
             <div className="flex flex-wrap items-center gap-3">
               {authProfile ? (
                 <>
@@ -227,8 +228,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
               <p className="font-semibold text-slate-800">
-                {dataSourceMode === "supabase"
-                  ? `${role}: ${authProfile?.fullName || authProfile?.email || "Signed out"}`
+                {dataSourceMode === "supabase" && !isAnonymousSession
+                  ? `${role}: ${authProfile?.fullName || authProfile?.email || "User"}`
                   : `Demo Role: ${persona.role} (${persona.name})`}
               </p>
               <p className="leading-relaxed text-slate-600">
@@ -240,6 +241,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Main View Area */}
         <main className="min-w-0 flex-1 px-4 pb-24 pt-5 sm:px-6 md:pb-10">
+          {isAnonymousSession && (
+            <div className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs text-emerald-950">
+              <strong>Guest demo workspace:</strong> Supabase saves this browser\u2019s demo separately. The role switcher previews workflows; it is not staff authentication.
+            </div>
+          )}
           {dataSourceMode === "demo" && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs text-amber-950">
               <span>
@@ -276,7 +282,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="mb-4 rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-600 shadow-xs">
               Verifying Supabase session...
             </div>
-          ) : dataSourceMode === "supabase" && !authProfile ? (
+          ) : dataSourceMode === "supabase" && !authProfile && !isAnonymousSession ? (
             <div className="rounded-lg border border-amber-300 bg-white p-6 text-center shadow-xs">
               <h2 className="text-base font-bold text-slate-900">
                 Sign-In Required
