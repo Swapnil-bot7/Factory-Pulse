@@ -68,26 +68,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       {/* Top Industrial Bar */}
       <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950 text-slate-100">
-        <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <Link href="/" className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-amber-500 text-slate-950">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500 text-slate-950">
                 <PulseIcon className="h-5 w-5" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-base font-bold tracking-tight text-white">
+                  <span className="text-base font-semibold tracking-tight text-white">
                     FactoryPulse
                   </span>
-                  {dataSourceMode === "demo" ? (
-                    <span className="rounded border border-amber-400/60 bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                      Demo mode
-                    </span>
-                  ) : (
-                    <span className="rounded border border-emerald-400/60 bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-                      Supabase Connected
-                    </span>
-                  )}
+                  
                 </div>
                 <p className="hidden text-[11px] text-slate-400 sm:block">
                   Shift Continuity & Verified Resolution Log
@@ -109,13 +101,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       {authProfile.email}
                     </p>
                   </div>
-                  <span className="rounded bg-amber-500 px-2.5 py-1 text-xs font-bold text-slate-950">
+                  <span className="rounded-full bg-white px-2.5 py-1 text-xs font-medium text-slate-900">
                     {authProfile.role}
                   </span>
                   <button
                     type="button"
                     onClick={() => void handleSignOut()}
-                    className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+                    className="rounded-full border border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
                   >
                     Sign Out
                   </button>
@@ -131,14 +123,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
-              <span
-                className="hidden text-[11px] font-medium uppercase tracking-wider text-slate-400 md:inline"
-                title="Demo role switcher only — not secure authentication"
-              >
-                Demo Role Switcher:
-              </span>
-              <div
-                className="inline-flex rounded-md border border-slate-700 bg-slate-900 p-0.5"
+<div
+                className="inline-flex rounded-full border border-slate-700 bg-slate-900 p-1"
                 role="group"
                 aria-label="Demo role switcher (not secure authentication)"
               >
@@ -149,13 +135,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       key={r}
                       type="button"
                       onClick={() => setRole(r)}
-                      className={`rounded px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
                         active
-                          ? "bg-amber-500 text-slate-950"
+                          ? "bg-white text-slate-900"
                           : "text-slate-300 hover:bg-slate-800 hover:text-white"
                       }`}
+                      aria-pressed={active}
                     >
-                      {r}
+                      {active ? "✓ " : ""}{r}
                     </button>
                   );
                 })}
@@ -171,6 +158,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           )}
+          <span className="rounded-full border border-slate-600 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200" title={dataSourceMode === "supabase" ? "Demo records are simulated and stored in your Supabase guest workspace. Role buttons preview workflows; they are not staff authentication." : "Demo records stay in this browser and reset on refresh. Role buttons preview workflows; they are not staff authentication."}>Demo · simulated data</span>
         </div>
       </header>
 
@@ -196,23 +184,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex items-center justify-between rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                    className={`relative flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                       isActive
-                        ? "bg-slate-900 text-white"
-                        : "text-slate-700 hover:bg-slate-100 hover:text-slate-950"
+                        ? "bg-orange-50 text-orange-800 before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-full before:bg-orange-500"
+                        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                     }`}
                   >
                     <span className="flex items-center gap-2.5">
                       <Icon
                         className={`h-4 w-4 ${
-                          isActive ? "text-amber-400" : "text-slate-500"
+                          isActive ? "text-orange-700" : "text-slate-500"
                         }`}
                       />
                       {item.label}
                     </span>
                     {badge !== null && (
                       <span
-                        className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-bold ${
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
                           isActive
                             ? "bg-amber-500 text-slate-950"
                             : "bg-amber-100 text-amber-900"
@@ -226,36 +214,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               })}
             </nav>
 
-            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+            <div className="space-y-1.5 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
               <p className="font-semibold text-slate-800">
                 {dataSourceMode === "supabase" && !isAnonymousSession
                   ? `${role}: ${authProfile?.fullName || authProfile?.email || "User"}`
                   : `Demo Role: ${persona.role} (${persona.name})`}
               </p>
-              <p className="leading-relaxed text-slate-600">
-                {persona.permissionsSummary}
-              </p>
+              <p className="leading-relaxed">{persona.permissionsSummary}</p>
+              <p className="pt-1 text-[11px] text-slate-500">{dataSourceMode === "supabase" ? "Supabase connected" : "Browser-only demo data"}</p>
             </div>
           </div>
         </aside>
 
         {/* Main View Area */}
-        <main className="min-w-0 flex-1 px-4 pb-24 pt-5 sm:px-6 md:pb-10">
-          {isAnonymousSession && (
-            <div className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs text-emerald-950">
-              <strong>Guest demo workspace:</strong> Supabase saves this browser\u2019s demo separately. The role switcher previews workflows; it is not staff authentication.
-            </div>
-          )}
-          {dataSourceMode === "demo" && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs text-amber-950">
-              <span>
-                <strong>Demo mode:</strong> Supabase env vars are not
-                configured, so records run in browser memory (resets on
-                refresh). Demo role switcher is not secure authentication.
-              </span>
-            </div>
-          )}
-          {syncError && (
+        <main className="mx-auto min-w-0 w-full max-w-6xl flex-1 px-4 pb-28 pt-6 sm:px-6 md:pb-10">
+{syncError && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs text-red-900">
               <span>
                 <strong>Supabase sync error:</strong> {syncError}

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useFactoryPulse } from "@/context/FactoryPulseContext";
 import {
   SeverityBadge,
-  SimulatedBadge,
   TaskOrIncidentStatusBadge,
 } from "@/components/StatusBadges";
 import { SparkleIcon } from "@/components/Icons";
@@ -52,11 +51,11 @@ function SupervisorCreateTaskCard({ incident }: { incident: ShiftIncident }) {
   };
 
   return (
-    <div className="rounded-lg border border-amber-300 bg-white p-4 shadow-xs">
+    <div className="rounded-lg border border-amber-300 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs font-bold text-slate-900">
+            <span className="font-mono text-xs font-medium text-slate-900">
               {incident.id}
             </span>
             <Link
@@ -89,7 +88,7 @@ function SupervisorCreateTaskCard({ incident }: { incident: ShiftIncident }) {
               <SparkleIcon className="h-4 w-4 text-amber-700" />
               Mock AI Suggestion — Requires Human Review
             </span>
-            <span className="font-mono text-[11px] text-amber-900">
+            <span className="text-[11px] text-amber-900">
               Unverified suggestion
             </span>
           </div>
@@ -122,7 +121,7 @@ function SupervisorCreateTaskCard({ incident }: { incident: ShiftIncident }) {
                           {match.incidentId}
                           {refInc ? ` · ${refInc.title}` : ""}
                         </span>
-                        <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-900">
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900">
                           {match.matchScorePct}% mock match
                         </span>
                       </div>
@@ -302,11 +301,28 @@ function MaintenanceTaskCard({ task }: { task: MaintenanceTask }) {
   };
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
+    <details open={task.status !== "Verified & Closed"} className="group rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-100">
+      <summary className="cursor-pointer list-none border-b border-slate-100 pb-3 [&::-webkit-details-marker]:hidden">
+        {task.status === "Verified & Closed" ? (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-mono text-xs font-medium text-slate-500">{task.id} · {task.machineId}</p>
+              <p className="mt-1 truncate text-sm font-semibold text-slate-900">{task.title}</p>
+              {task.verification && <p className="mt-1 text-xs text-slate-600">Closed by {task.verification.supervisorName} · {task.verification.verifiedAt}</p>}
+            </div>
+            <span aria-hidden="true" className="mt-1 text-slate-500 transition-transform group-open:rotate-180">⌄</span>
+          </div>
+        ) : (
+          <div className="flex items-center justify-end gap-2 text-xs font-medium text-slate-500">
+            <span>Task details</span><span aria-hidden="true" className="transition-transform group-open:rotate-180">⌄</span>
+          </div>
+        )}
+      </summary>
+      <div className="pt-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs font-bold text-slate-900">
+            <span className="font-mono text-xs font-medium text-slate-900">
               {task.id}
             </span>
             <Link
@@ -328,14 +344,14 @@ function MaintenanceTaskCard({ task }: { task: MaintenanceTask }) {
           <p>
             Assigned: <strong className="text-slate-800">{task.assignedTo}</strong>
           </p>
-          <p className="font-mono text-[11px]">{task.createdAt}</p>
+          <p className="text-[11px]">{task.createdAt}</p>
         </div>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-600">
         <span>
           Source Incident:{" "}
-          <strong className="font-mono text-slate-800">{task.incidentId}</strong>
+          <strong className="text-slate-800">{task.incidentId}</strong>
         </span>
         {task.linkedRelatedIncidentIds.length > 0 && (
           <span className="rounded border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-900">
@@ -351,7 +367,7 @@ function MaintenanceTaskCard({ task }: { task: MaintenanceTask }) {
       {(task.status === "Open" || task.status === "In Progress") && (
         <div className="mt-4 rounded-md border border-slate-200 bg-slate-50 p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="text-xs font-bold uppercase tracking-wide text-slate-800">
+            <h4 className="text-xs font-bold normal-case text-slate-800">
               Technician Inspection & Repair Log
             </h4>
             <div className="flex flex-wrap items-center gap-2">
@@ -430,7 +446,7 @@ function MaintenanceTaskCard({ task }: { task: MaintenanceTask }) {
                   value={postCheck}
                   onChange={(e) => setPostCheck(e.target.value)}
                   placeholder="e.g. 1.8 mm/s RMS (Simulated)"
-                  className="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-amber-500 focus:outline-none"
+                  className="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-amber-500 focus:outline-none"
                 />
               </div>
             </div>
@@ -479,10 +495,10 @@ function MaintenanceTaskCard({ task }: { task: MaintenanceTask }) {
       {task.repairNote && (
         <div className="mt-4 rounded-md border border-purple-200 bg-purple-50/50 p-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-1">
-            <span className="font-bold uppercase tracking-wide text-purple-900">
+            <span className="font-bold normal-case text-purple-900">
               Technician Repair Note · {task.repairNote.technicianName}
             </span>
-            <span className="font-mono text-[11px] text-slate-500">
+            <span className="text-[11px] text-slate-500">
               {task.repairNote.loggedAt}
             </span>
           </div>
@@ -503,7 +519,7 @@ function MaintenanceTaskCard({ task }: { task: MaintenanceTask }) {
               <dt className="font-semibold text-slate-700">
                 Post-Repair Check (Simulated):
               </dt>
-              <dd className="font-mono text-slate-800">
+              <dd className="text-slate-800">
                 {task.repairNote.postRepairSimulatedCheck}
               </dd>
             </div>
@@ -518,7 +534,7 @@ function MaintenanceTaskCard({ task }: { task: MaintenanceTask }) {
           className="mt-3 rounded-md border-2 border-emerald-300 bg-emerald-50/60 p-3.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="text-xs font-bold uppercase tracking-wide text-emerald-950">
+            <h4 className="text-xs font-bold normal-case text-emerald-950">
               Supervisor Verification & Closure
             </h4>
             <button
@@ -604,7 +620,7 @@ function MaintenanceTaskCard({ task }: { task: MaintenanceTask }) {
             <span className="font-bold text-emerald-900">
               Verified & Closed by {task.verification.supervisorName}
             </span>
-            <span className="font-mono text-[11px] text-emerald-800">
+            <span className="text-[11px] text-emerald-800">
               {task.verification.verifiedAt}
             </span>
           </div>
@@ -613,7 +629,8 @@ function MaintenanceTaskCard({ task }: { task: MaintenanceTask }) {
           </p>
         </div>
       )}
-    </div>
+      </div>
+    </details>
   );
 }
 
@@ -628,16 +645,17 @@ export default function MaintenanceTasksPage() {
   const filteredTasks = tasks.filter((t) =>
     statusFilter === "ALL" ? true : t.status === statusFilter
   );
+  const countForStatus = (status: TaskStatus) =>
+    tasks.filter((task) => task.status === status).length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
               Maintenance Task Workspace
             </h1>
-            <SimulatedBadge label="Simulated Workflow" />
           </div>
           <p className="mt-1 text-sm text-slate-600">
             Review mock AI incident matches as Supervisor, log inspection &
@@ -704,7 +722,7 @@ export default function MaintenanceTasksPage() {
                     : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
                 }`}
               >
-                {st === "ALL" ? "All Tasks" : st}
+                {st === "ALL" ? `All ${tasks.length}` : `${st} ${countForStatus(st)}`}
               </button>
             ))}
           </div>

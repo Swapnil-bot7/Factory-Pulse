@@ -11,7 +11,6 @@ import {
   ShiftIncident,
   ShiftName,
 } from "@/types/factory";
-import { SimulatedBadge } from "@/components/StatusBadges";
 import { SparkleIcon } from "@/components/Icons";
 
 const SHIFTS: ShiftName[] = [
@@ -242,18 +241,13 @@ function ShiftReportFormInner() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
               Shift Incident Report Form
             </h1>
-            <SimulatedBadge
-              label={
-                dataSourceMode === "demo" ? "Demo mode" : "Supabase Persisted"
-              }
-            />
           </div>
           <p className="mt-1 text-sm text-slate-600">
             Log an observation during shift handoff. Submitting creates a
@@ -265,17 +259,17 @@ function ShiftReportFormInner() {
         <button
           type="button"
           onClick={handleQuickFillDemo}
-          className="rounded-md border border-amber-400 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950 hover:bg-amber-100"
+          className="rounded-md px-2 py-2 text-xs font-medium text-slate-600 underline-offset-2 hover:text-orange-700 hover:underline"
         >
           Quick Fill: CNC-04 Demo Vibration
         </button>
       </div>
 
       {submittedIncident && (
-        <div className="rounded-lg border-2 border-emerald-400 bg-emerald-50 p-4 shadow-xs">
+        <div className="rounded-lg border-2 border-emerald-400 bg-emerald-50 p-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="font-mono text-xs font-bold uppercase tracking-wider text-emerald-800">
+              <span className="font-mono text-xs font-bold normal-case text-emerald-800">
                 Report Logged · {submittedIncident.id}
               </span>
               <h2 className="mt-0.5 text-base font-bold text-slate-900">
@@ -300,7 +294,7 @@ function ShiftReportFormInner() {
           </div>
 
           <div className="mt-3 rounded border border-emerald-200 bg-white p-2.5 text-xs text-slate-700">
-            <span className="font-semibold uppercase tracking-wide text-slate-500">
+            <span className="font-semibold normal-case text-slate-500">
               Preserved Original Report Text:
             </span>{" "}
             {submittedIncident.originalReportText}
@@ -337,7 +331,7 @@ function ShiftReportFormInner() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 rounded-lg border border-slate-200 bg-white p-4 shadow-xs sm:p-6 lg:col-span-7"
+          className="space-y-4 rounded-xl bg-white shadow-sm p-4 shadow-sm sm:p-6 lg:col-span-7"
         >
           {!canSubmitReport && (
             <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-950">
@@ -353,15 +347,15 @@ function ShiftReportFormInner() {
           )}
 
           {/* Raw Shift Report + Gemini Extraction */}
-          <div className="rounded-md border border-slate-200 bg-slate-50 p-3.5">
+          <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor="rawReportText"
-                className="block text-xs font-semibold uppercase tracking-wide text-slate-800"
+                className="block text-sm font-medium text-slate-700"
               >
                 Original Shift Report Text (Preserved Verbatim)
               </label>
-              <span className="font-mono text-[11px] text-slate-500">
+              <span className="text-[11px] text-slate-500">
                 {rawReportText.length}/{MAX_REPORT_LENGTH}
               </span>
             </div>
@@ -372,7 +366,7 @@ function ShiftReportFormInner() {
               value={rawReportText}
               onChange={(e) => setRawReportText(e.target.value)}
               placeholder="Paste or type what happened in your own words (e.g. 'On Shift A, CNC-04 spindle started vibrating heavily at 8,200 RPM. High severity. Paused cycle.')"
-              className="mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none"
+              className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200"
             />
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] text-slate-500">
@@ -383,7 +377,7 @@ function ShiftReportFormInner() {
                 type="button"
                 disabled={extracting || !canSubmitReport}
                 onClick={() => void handleExtractWithGemini()}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-900 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <SparkleIcon className="h-3.5 w-3.5 text-amber-400" />
                 {extracting ? "Extracting..." : "Extract details with Gemini"}
@@ -455,7 +449,7 @@ function ShiftReportFormInner() {
             <div>
               <label
                 htmlFor="machineId"
-                className="block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                className="block text-xs font-semibold normal-case text-slate-700"
               >
                 Machine
               </label>
@@ -476,7 +470,7 @@ function ShiftReportFormInner() {
             <div>
               <label
                 htmlFor="shift"
-                className="block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                className="block text-xs font-semibold normal-case text-slate-700"
               >
                 Shift
               </label>
@@ -499,7 +493,7 @@ function ShiftReportFormInner() {
             <div>
               <label
                 htmlFor="category"
-                className="block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                className="block text-xs font-semibold normal-case text-slate-700"
               >
                 Issue Category
               </label>
@@ -522,7 +516,7 @@ function ShiftReportFormInner() {
             <div>
               <label
                 htmlFor="severity"
-                className="block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                className="block text-xs font-semibold normal-case text-slate-700"
               >
                 Severity
               </label>
@@ -545,7 +539,7 @@ function ShiftReportFormInner() {
             <div>
               <label
                 htmlFor="reportedBy"
-                className="block text-xs font-semibold uppercase tracking-wide text-slate-700"
+                className="block text-xs font-semibold normal-case text-slate-700"
               >
                 Reported By
               </label>
@@ -562,7 +556,7 @@ function ShiftReportFormInner() {
           <div>
             <label
               htmlFor="title"
-              className="block text-xs font-semibold uppercase tracking-wide text-slate-700"
+              className="block text-xs font-semibold normal-case text-slate-700"
             >
               Incident Summary Title
             </label>
@@ -579,7 +573,7 @@ function ShiftReportFormInner() {
           <div>
             <label
               htmlFor="description"
-              className="block text-xs font-semibold uppercase tracking-wide text-slate-700"
+              className="block text-xs font-semibold normal-case text-slate-700"
             >
               Detailed Operator Observation
             </label>
@@ -596,7 +590,7 @@ function ShiftReportFormInner() {
           <div>
             <label
               htmlFor="spotReading"
-              className="block text-xs font-semibold uppercase tracking-wide text-slate-700"
+              className="block text-xs font-semibold normal-case text-slate-700"
             >
               Simulated Spot Reading (Optional)
             </label>
@@ -606,7 +600,7 @@ function ShiftReportFormInner() {
               value={simulatedSpotReading}
               onChange={(e) => setSimulatedSpotReading(e.target.value)}
               placeholder="e.g. 6.4 mm/s RMS (Simulated)"
-              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none"
+              className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-none"
             />
           </div>
 
@@ -627,12 +621,11 @@ function ShiftReportFormInner() {
         </form>
 
         {/* Right Side: Existing History Context for Selected Machine */}
-        <aside className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-xs lg:col-span-5">
+        <aside className="space-y-3 rounded-xl bg-white shadow-sm p-4 shadow-sm lg:col-span-5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-900">
               Prior History for {machineId}
             </h2>
-            <SimulatedBadge label="Simulated History" />
           </div>
           <p className="text-xs text-slate-600">
             Preserving earlier shift reports helps technicians spot recurring
@@ -644,11 +637,11 @@ function ShiftReportFormInner() {
               No prior incidents recorded for {machineId}.
             </p>
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-slate-100">
               {priorMachineIncidents.map((inc) => (
                 <div
                   key={inc.id}
-                  className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs"
+                  className="py-3 text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono font-bold text-slate-900">
@@ -662,7 +655,7 @@ function ShiftReportFormInner() {
                     {inc.title}
                   </p>
                   <p className="mt-1 text-slate-600">{inc.description}</p>
-                  <p className="mt-1.5 font-mono text-[11px] text-slate-500">
+                  <p className="mt-1.5 text-[11px] text-slate-500">
                     {inc.reportedAt} · {inc.status}
                   </p>
                 </div>
@@ -679,7 +672,7 @@ export default function ShiftReportPage() {
   return (
     <Suspense
       fallback={
-        <div className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-600">
+        <div className="rounded-xl bg-white shadow-sm p-6 text-sm text-slate-600">
           Loading shift report form...
         </div>
       }

@@ -12,10 +12,10 @@ export function PriorityScoreCard({
   compact?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+    <div className="rounded-xl bg-slate-50 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-700">
+          <p className="text-sm font-medium text-slate-700">
             Prototype Maintenance Priority Score
           </p>
           <p className="text-[11px] text-slate-500">
@@ -34,13 +34,13 @@ export function PriorityScoreCard({
                 <div key={factor.name} className="text-xs">
                   <div className="flex items-center justify-between text-slate-700">
                     <span className="font-medium">{factor.name}</span>
-                    <span className="font-mono font-semibold text-slate-800">
+                    <span className="font-medium tabular-nums text-slate-800">
                       {factor.points}/{factor.maxPoints} pts
                     </span>
                   </div>
                   <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
                     <div
-                      className="h-full rounded-full bg-amber-500 transition-all"
+                      className="h-full rounded-full bg-slate-500 transition-all"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -51,7 +51,7 @@ export function PriorityScoreCard({
               );
             })}
           </div>
-          <p className="mt-3 border-t border-slate-200 pt-2 text-[11px] text-slate-500">
+          <p className="mt-3 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
             {breakdown.methodologyNote}
           </p>
         </>

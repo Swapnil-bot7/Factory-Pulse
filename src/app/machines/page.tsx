@@ -6,8 +6,6 @@ import { useFactoryPulse } from "@/context/FactoryPulseContext";
 import { computePrototypePriorityScore } from "@/lib/priority";
 import {
   MachineStatusBadge,
-  PriorityTierBadge,
-  SimulatedBadge,
 } from "@/components/StatusBadges";
 import { MachineStatus } from "@/types/factory";
 
@@ -48,7 +46,6 @@ export default function MachinesListPage() {
             <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
               Shop-Floor Machines
             </h1>
-            <SimulatedBadge label="Simulated Fleet" />
           </div>
           <p className="mt-1 text-sm text-slate-600">
             Select any asset to inspect simulated readings, prior shift
@@ -58,14 +55,14 @@ export default function MachinesListPage() {
 
         <Link
           href="/report"
-          className="rounded-md bg-amber-500 px-3.5 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-400"
+          className="rounded-md bg-orange-500 px-3.5 py-2 text-sm font-semibold text-slate-950 hover:bg-orange-600"
         >
           + Report Shift Incident
         </Link>
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl bg-white shadow-sm p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <input
           type="text"
           value={search}
@@ -100,108 +97,46 @@ export default function MachinesListPage() {
 
       {/* Machine Cards Grid */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {filtered.map(
-          ({ machine, breakdown, incidentCount, openIncidentCount }) => (
-            <div
-              key={machine.id}
-              className="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-4 shadow-xs transition-colors hover:border-slate-300"
-            >
-              <div>
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-base font-bold text-slate-900">
-                        {machine.id}
-                      </span>
-                      <MachineStatusBadge status={machine.status} />
-                    </div>
-                    <h2 className="mt-1 text-sm font-semibold text-slate-800">
-                      {machine.name}
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      {machine.model} · {machine.bay} · {machine.line}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                      Prototype Priority
-                    </span>
-                    <PriorityTierBadge breakdown={breakdown} />
-                  </div>
+        {filtered.map(({ machine, breakdown }) => (
+          <article key={machine.id} className="group relative overflow-hidden rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-100 transition hover:shadow-md">
+            <Link
+              href={`/machines/${machine.id}`}
+              aria-label={`Open details for ${machine.id}, ${machine.name}`}
+              className="absolute inset-0 z-0 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+            />
+            <div className="relative z-10 pointer-events-none">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-mono text-xs font-medium text-slate-500">{machine.id}</p>
+                  <h2 className="mt-1 text-base font-semibold text-slate-900">{machine.name}</h2>
+                  <p className="mt-1 text-sm text-slate-600">{machine.bay} · {machine.line}</p>
                 </div>
-
-                {/* Simulated Metrics */}
-                <div className="mt-4 rounded-md border border-slate-200 bg-slate-50 p-3">
-                  <div className="mb-2 flex items-center justify-between">
-                    <SimulatedBadge label="Simulated Readings" />
-                    <span className="text-[11px] text-slate-500">
-                      {machine.simulatedReadings.lastUpdatedLabel}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <div className="rounded bg-white p-2 border border-slate-200">
-                      <p className="text-[11px] text-slate-500">Vibration</p>
-                      <p className="font-mono text-sm font-bold tabular-nums text-slate-900">
-                        {machine.simulatedReadings.vibrationMmS} mm/s
-                      </p>
-                      <p className="text-[10px] text-slate-400">
-                        Base {machine.baselineVibrationMmS}
-                      </p>
-                    </div>
-                    <div className="rounded bg-white p-2 border border-slate-200">
-                      <p className="text-[11px] text-slate-500">Temp</p>
-                      <p className="font-mono text-sm font-bold tabular-nums text-slate-900">
-                        {machine.simulatedReadings.temperatureC} °C
-                      </p>
-                      <p className="text-[10px] text-slate-400">Simulated</p>
-                    </div>
-                    <div className="rounded bg-white p-2 border border-slate-200">
-                      <p className="text-[11px] text-slate-500">Load</p>
-                      <p className="font-mono text-sm font-bold tabular-nums text-slate-900">
-                        {machine.simulatedReadings.spindleLoadPct}%
-                      </p>
-                      <p className="text-[10px] text-slate-400">Simulated</p>
-                    </div>
-                  </div>
-                </div>
+                <MachineStatusBadge status={machine.status} />
               </div>
 
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                <div className="text-xs text-slate-600">
-                  <span className="font-semibold text-slate-800">
-                    {incidentCount}
-                  </span>{" "}
-                  logged incident{incidentCount === 1 ? "" : "s"} (
-                  <span
-                    className={
-                      openIncidentCount > 0
-                        ? "font-semibold text-amber-700"
-                        : "text-slate-600"
-                    }
-                  >
-                    {openIncidentCount} open
-                  </span>
-                  )
-                </div>
+              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 pt-4 text-sm text-slate-600">
+                <span>Vib <strong className="font-medium tabular-nums text-slate-900">{machine.simulatedReadings.vibrationMmS} mm/s</strong></span>
+                <span>Temp <strong className="font-medium tabular-nums text-slate-900">{machine.simulatedReadings.temperatureC} °C</strong></span>
+                <span>Load <strong className="font-medium tabular-nums text-slate-900">{machine.simulatedReadings.spindleLoadPct}%</strong></span>
+              </div>
 
-                <div className="flex items-center gap-2">
-                  <Link
-                    href={`/report?machine=${machine.id}`}
-                    className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    Report Issue
-                  </Link>
-                  <Link
-                    href={`/machines/${machine.id}`}
-                    className="rounded bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
-                  >
-                    Machine Details →
-                  </Link>
+              <div className="mt-4 flex items-center gap-3">
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={`Priority score ${breakdown.totalScore} of 100`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={breakdown.totalScore}>
+                  <div className={`h-full rounded-full ${breakdown.tier === "Low" ? "bg-emerald-500" : "bg-amber-500"}`} style={{ width: `${breakdown.totalScore}%` }} />
                 </div>
+                <span className="shrink-0 text-xs font-medium text-slate-700">{breakdown.totalScore} · {breakdown.tier}</span>
               </div>
             </div>
-          )
-        )}
+            <div className="pointer-events-none relative z-10 mt-4 flex justify-end border-t border-slate-100 pt-3">
+              <Link
+                href={`/report?machine=${machine.id}`}
+                className="pointer-events-auto rounded-md px-2 py-1 text-xs font-medium text-slate-600 underline-offset-2 hover:text-orange-700 hover:underline"
+              >
+                Report issue
+              </Link>
+            </div>
+          </article>
+        ))}
       </div>
     </div>
   );

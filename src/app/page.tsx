@@ -7,7 +7,6 @@ import { computePrototypePriorityScore } from "@/lib/priority";
 import {
   MachineStatusBadge,
   SeverityBadge,
-  SimulatedBadge,
   TaskOrIncidentStatusBadge,
   TimelineEventBadge,
 } from "@/components/StatusBadges";
@@ -43,7 +42,7 @@ export default function OverviewDashboardPage() {
   const recentEvents = [...timelineEvents].slice(-5).reverse();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Page Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -58,14 +57,14 @@ export default function OverviewDashboardPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/report"
-            className="inline-flex items-center gap-1.5 rounded-md bg-amber-500 px-3.5 py-2 text-sm font-semibold text-slate-950 shadow-xs hover:bg-amber-400"
+            className="inline-flex items-center gap-1.5 rounded-md bg-orange-500 px-3.5 py-2 text-sm font-semibold text-slate-950 shadow-sm hover:bg-orange-600"
           >
             <ReportIcon className="h-4 w-4" />
             Report Shift Issue
           </Link>
           <Link
             href="/tasks"
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 shadow-xs hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 px-2 py-2 text-sm font-medium text-slate-700 hover:text-slate-900"
           >
             <WrenchIcon className="h-4 w-4" />
             Maintenance Tasks
@@ -80,11 +79,11 @@ export default function OverviewDashboardPage() {
 
       {/* KPI Grid */}
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <div className="rounded-xl bg-white shadow-sm p-4 shadow-sm">
+          <p className="text-sm font-medium text-slate-600">
             Open Incidents
           </p>
-          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-slate-900">
+          <p className="mt-2 text-3xl font-semibold tabular-nums text-slate-900">
             {openIncidents.length}
           </p>
           <p className="mt-1 text-xs text-slate-500">
@@ -92,11 +91,11 @@ export default function OverviewDashboardPage() {
           </p>
         </div>
 
-        <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <div className="rounded-xl bg-white shadow-sm p-4 shadow-sm">
+          <p className="text-sm font-medium text-slate-600">
             Active Maint. Tasks
           </p>
-          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-slate-900">
+          <p className="mt-2 text-3xl font-semibold tabular-nums text-slate-900">
             {activeTasks.length}
           </p>
           <p className="mt-1 text-xs text-slate-500">
@@ -104,11 +103,11 @@ export default function OverviewDashboardPage() {
           </p>
         </div>
 
-        <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <div className="rounded-xl bg-white shadow-sm p-4 shadow-sm">
+          <p className="text-sm font-medium text-slate-600">
             Awaiting Verification
           </p>
-          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-purple-700">
+          <p className="mt-2 text-3xl font-semibold tabular-nums text-slate-900">
             {pendingVerificationCount}
           </p>
           <p className="mt-1 text-xs text-slate-500">
@@ -116,14 +115,14 @@ export default function OverviewDashboardPage() {
           </p>
         </div>
 
-        <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <div className="rounded-xl bg-white shadow-sm p-4 shadow-sm">
+          <p className="text-sm font-medium text-slate-600">
             Machines Flagged
           </p>
-          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-amber-700">
+          <p className="mt-2 text-3xl font-semibold tabular-nums text-amber-700">
             {attentionMachines.length}/{machines.length}
           </p>
-          <p className="mt-1 text-xs text-slate-500">Simulated asset fleet</p>
+          
         </div>
       </section>
 
@@ -154,7 +153,7 @@ export default function OverviewDashboardPage() {
               return (
                 <div
                   key={machine.id}
-                  className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs"
+                  className="rounded-xl bg-white shadow-sm p-4 shadow-sm"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
@@ -182,33 +181,31 @@ export default function OverviewDashboardPage() {
                     </div>
 
                     <div className="flex flex-col items-end gap-1.5">
-                      <span className="rounded border border-slate-300 bg-slate-50 px-2 py-0.5 font-mono text-xs font-bold text-slate-800">
-                        Score: {breakdown.totalScore}/100 ({breakdown.tier})
-                      </span>
+                      <div className="w-28 text-right">
+                      <span className="text-xs font-medium text-slate-700">{breakdown.totalScore} · {breakdown.tier}</span>
+                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={`Priority score ${breakdown.totalScore} of 100`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={breakdown.totalScore}>
+                        <div className={`h-full rounded-full ${breakdown.tier === "Low" ? "bg-emerald-500" : "bg-amber-500"}`} style={{ width: `${breakdown.totalScore}%` }} />
+                      </div>
+                    </div>
                       <button
                         type="button"
-                        onClick={() =>
-                          setExpandedMachineId(isExpanded ? null : machine.id)
-                        }
-                        className="text-xs font-medium text-sky-700 hover:underline"
-                      >
-                        {isExpanded
-                          ? "Hide score factors"
-                          : "Explain priority factors"}
-                      </button>
+                        onClick={() => setExpandedMachineId(isExpanded ? null : machine.id)}
+                        aria-label={isExpanded ? "Hide priority factors" : "Explain priority factors"}
+                        title="Priority score uses transparent triage rules, not failure prediction"
+                        className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-xs font-medium text-slate-700 hover:bg-slate-200"
+                      >i</button>
                     </div>
                   </div>
 
                   {/* Simulated Sensor Strip */}
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded border border-slate-100 bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
-                    <SimulatedBadge label="Simulated Readings" />
-                    <span className="font-mono tabular-nums">
+                    <span className="tabular-nums">
                       Vib: {machine.simulatedReadings.vibrationMmS} mm/s
                     </span>
-                    <span className="font-mono tabular-nums">
+                    <span className="tabular-nums">
                       Temp: {machine.simulatedReadings.temperatureC} °C
                     </span>
-                    <span className="font-mono tabular-nums">
+                    <span className="tabular-nums">
                       Load: {machine.simulatedReadings.spindleLoadPct}%
                     </span>
                   </div>
@@ -225,9 +222,9 @@ export default function OverviewDashboardPage() {
         </section>
 
         {/* Right Column: Open Incidents + Recent Timeline */}
-        <section className="space-y-6 lg:col-span-5">
+        <section className="space-y-8 lg:col-span-5">
           {/* Open Incidents Snapshot */}
-          <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="rounded-xl bg-white shadow-sm p-4 shadow-sm">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900">
                 Active Shift Incidents
@@ -281,7 +278,7 @@ export default function OverviewDashboardPage() {
           </div>
 
           {/* Recent Shift Handoff Timeline */}
-          <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="rounded-xl bg-white shadow-sm p-4 shadow-sm">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900">
                 Recent Timeline Activity
@@ -302,7 +299,7 @@ export default function OverviewDashboardPage() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1">
                     <TimelineEventBadge type={evt.type} />
-                    <span className="font-mono text-[11px] text-slate-500">
+                    <span className="text-[11px] text-slate-500">
                       {evt.timestamp}
                     </span>
                   </div>

@@ -8,7 +8,6 @@ import { computePrototypePriorityScore } from "@/lib/priority";
 import {
   MachineStatusBadge,
   SeverityBadge,
-  SimulatedBadge,
   TaskOrIncidentStatusBadge,
   TimelineEventBadge,
 } from "@/components/StatusBadges";
@@ -54,7 +53,7 @@ export default function MachineDetailsPage() {
 
   if (!machine) {
     return (
-      <div className="rounded-lg border border-slate-200 bg-white p-8 text-center">
+      <div className="rounded-xl bg-white shadow-sm p-8 text-center">
         <h1 className="text-lg font-bold text-slate-900">
           Machine &ldquo;{machineId}&rdquo; not found
         </h1>
@@ -92,7 +91,6 @@ export default function MachineDetailsPage() {
               {machine.id}
             </h1>
             <MachineStatusBadge status={machine.status} />
-            <SimulatedBadge label="Simulated Asset" />
           </div>
           <p className="mt-1 text-sm font-medium text-slate-700">
             {machine.name} · {machine.model} · {machine.bay} ({machine.line})
@@ -119,16 +117,15 @@ export default function MachineDetailsPage() {
 
       {/* Top Grid: Simulated Readings + Priority Breakdown */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs lg:col-span-5">
+        <div className="rounded-xl bg-white p-4 shadow-sm lg:col-span-5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold uppercase tracking-wide text-slate-800">
-              Simulated Machine Readings
+              Machine readings
             </h2>
-            <SimulatedBadge label="Simulated" />
           </div>
           <p className="mt-1 text-xs text-slate-500">
             {machine.simulatedReadings.lastUpdatedLabel} · Baseline vibration:{" "}
-            <span className="font-mono font-semibold">
+            <span className="font-medium">
               {machine.baselineVibrationMmS} mm/s
             </span>
           </p>
@@ -136,24 +133,24 @@ export default function MachineDetailsPage() {
           <div className="mt-4 grid grid-cols-3 gap-3">
             <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-center">
               <p className="text-xs text-slate-500">Vibration</p>
-              <p className="mt-1 font-mono text-lg font-bold tabular-nums text-slate-900">
+              <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">
                 {machine.simulatedReadings.vibrationMmS}
               </p>
               <p className="text-[11px] text-slate-500">mm/s RMS</p>
             </div>
             <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-center">
               <p className="text-xs text-slate-500">Spindle / Oil</p>
-              <p className="mt-1 font-mono text-lg font-bold tabular-nums text-slate-900">
+              <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">
                 {machine.simulatedReadings.temperatureC} °C
               </p>
-              <p className="text-[11px] text-slate-500">Simulated</p>
+              
             </div>
             <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-center">
               <p className="text-xs text-slate-500">Load</p>
-              <p className="mt-1 font-mono text-lg font-bold tabular-nums text-slate-900">
+              <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900">
                 {machine.simulatedReadings.spindleLoadPct}%
               </p>
-              <p className="text-[11px] text-slate-500">Simulated</p>
+              
             </div>
           </div>
         </div>
@@ -174,7 +171,7 @@ export default function MachineDetailsPage() {
                 Human Review
               </h2>
             </div>
-            <span className="rounded border border-amber-400 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-900">
+            <span className="rounded border border-amber-400 bg-white px-2 py-0.5 text-[11px] font-medium text-amber-900">
               {latestOpenWithSuggestion.mockSuggestion.reviewedBySupervisor
                 ? "Reviewed by Supervisor"
                 : "Pending Supervisor Review"}
@@ -210,7 +207,7 @@ export default function MachineDetailsPage() {
                           <span className="font-mono font-bold text-slate-900">
                             {match.incidentId}
                           </span>
-                          <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-amber-900">
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-900">
                             {match.matchScorePct}% mock match
                           </span>
                         </div>
@@ -231,7 +228,7 @@ export default function MachineDetailsPage() {
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-amber-200 pt-3">
             <span className="text-xs text-slate-700">
               Supervisor can review these matches and convert{" "}
-              <span className="font-mono font-semibold">
+              <span className="font-medium">
                 {latestOpenWithSuggestion.id}
               </span>{" "}
               into a maintenance task.
@@ -263,10 +260,10 @@ export default function MachineDetailsPage() {
               {machineIncidents.map((inc) => (
                 <div
                   key={inc.id}
-                  className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs"
+                  className="rounded-xl bg-white p-4 shadow-sm"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold text-slate-900">
+                    <span className="font-mono text-xs font-medium text-slate-900">
                       {inc.id}
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -288,10 +285,10 @@ export default function MachineDetailsPage() {
                     <span>
                       {inc.shift} · {inc.reportedBy}
                     </span>
-                    <span className="font-mono">{inc.reportedAt}</span>
+                    <span>{inc.reportedAt}</span>
                   </div>
                   {inc.simulatedSpotReading && (
-                    <p className="mt-1 font-mono text-[11px] text-amber-800">
+                    <p className="mt-1 text-[11px] text-amber-800">
                       Spot reading: {inc.simulatedSpotReading}
                     </p>
                   )}
@@ -300,7 +297,7 @@ export default function MachineDetailsPage() {
                       Linked Task:{" "}
                       <Link
                         href="/tasks"
-                        className="font-mono font-semibold underline"
+                        className="font-medium underline"
                       >
                         {inc.linkedTaskId}
                       </Link>
@@ -312,7 +309,7 @@ export default function MachineDetailsPage() {
           )}
 
           {machineTasks.length > 0 && (
-            <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
+            <div className="rounded-xl bg-white p-4 shadow-sm">
               <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700">
                 Linked Maintenance Tasks ({machineTasks.length})
               </h3>
@@ -337,7 +334,7 @@ export default function MachineDetailsPage() {
         </section>
 
         {/* Chronological Machine Timeline */}
-        <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs lg:col-span-7">
+        <section className="rounded-xl bg-white p-4 shadow-sm lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
             <div>
               <h2 className="text-base font-bold text-slate-900">
@@ -379,12 +376,12 @@ export default function MachineDetailsPage() {
                   <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-[11px] font-semibold text-slate-500">
+                        <span className="text-[11px] font-medium text-slate-500">
                           #{orderAsc ? idx + 1 : machineTimeline.length - idx}
                         </span>
                         <TimelineEventBadge type={evt.type} />
                       </div>
-                      <span className="font-mono text-xs text-slate-500">
+                      <span className="text-xs text-slate-500">
                         {evt.timestamp}
                       </span>
                     </div>
