@@ -153,6 +153,7 @@ export function FactoryPulseProvider({
   const [authProfile, setAuthProfile] = useState<UserProfileRecord | null>(null);
   const [isAnonymousSession, setIsAnonymousSession] = useState(false);
   const [workspaceReady, setWorkspaceReady] = useState(false);
+  const [workspaceOwnerId, setWorkspaceOwnerId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -193,8 +194,8 @@ export function FactoryPulseProvider({
     setIsLoading(true);
     setSyncError(null);
     try {
-      if (isAnonymousSession && authProfile) {
-        const workspace = await fetchDemoWorkspace(client, authProfile.id);
+      if (isAnonymousSession && workspaceOwnerId) {
+        const workspace = await fetchDemoWorkspace(client, workspaceOwnerId);
         if (workspace) {
           setDemoRole(workspace.role);
           setViewedCnc04History(workspace.viewedCnc04History);
@@ -221,7 +222,7 @@ export function FactoryPulseProvider({
     } finally {
       setIsLoading(false);
     }
-  }, [isAnonymousSession, authProfile]);
+  }, [isAnonymousSession, workspaceOwnerId]);
 
   const syncAuthAndData = useCallback(async () => {
     const client = createSupabaseBrowserClient();
@@ -248,18 +249,8 @@ export function FactoryPulseProvider({
         return;
       }
 
-      const profile = await fetchUserProfile(client, user.id);
-      if (!profile) {
-        setAuthProfile(null);
-        setSyncError(
-          "Signed in, but no matching row was found in public.profiles. Ensure migration 002_auth_profiles_and_rls.sql has been applied."
-        );
-        setAuthLoading(false);
-        return;
-      }
-
-      setAuthProfile(profile);
       if (user.is_anonymous) {
+        // Guest workspaces are keyed by auth.uid(); they do not need staff profiles.
         const workspace = await fetchDemoWorkspace(client, user.id);
         const initialState: DemoWorkspaceState = workspace ?? {
           version: 1,
@@ -271,6 +262,8 @@ export function FactoryPulseProvider({
           timelineEvents: INITIAL_TIMELINE_EVENTS,
         };
         if (!workspace) await saveDemoWorkspace(client, user.id, initialState);
+        setAuthProfile(null);
+        setWorkspaceOwnerId(user.id);
         setIsAnonymousSession(true);
         setDemoRole(initialState.role);
         setViewedCnc04History(initialState.viewedCnc04History);
@@ -282,6 +275,19 @@ export function FactoryPulseProvider({
         setAuthLoading(false);
         return;
       }
+
+      setWorkspaceOwnerId(null);
+      const profile = await fetchUserProfile(client, user.id);
+      if (!profile) {
+        setAuthProfile(null);
+        setIsAnonymousSession(false);
+        setSyncError(
+          "Signed in, but no matching row was found in public.profiles. Ensure migration 002_auth_profiles_and_rls.sql has been applied."
+        );
+        setAuthLoading(false);
+        return;
+      }
+      setAuthProfile(profile);
 
       setIsAnonymousSession(false);
       setWorkspaceReady(false);
@@ -320,7 +326,7 @@ export function FactoryPulseProvider({
   }, [supabaseConfigured, syncAuthAndData]);
 
   useEffect(() => {
-    if (!isAnonymousSession || !workspaceReady || !authProfile) return;
+    if (!isAnonymousSession || !workspaceReady || !workspaceOwnerId) return;
     const client = createSupabaseBrowserClient();
     if (!client) return;
     const snapshot: DemoWorkspaceState = {
@@ -334,14 +340,14 @@ export function FactoryPulseProvider({
     };
     const timer = window.setTimeout(() => {
       setIsSaving(true);
-      void saveDemoWorkspace(client, authProfile.id, snapshot)
+      void saveDemoWorkspace(client, workspaceOwnerId, snapshot)
         .catch((err: unknown) => {
           setSyncError(err instanceof Error ? err.message : "Unable to save demo workspace.");
         })
         .finally(() => setIsSaving(false));
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [isAnonymousSession, workspaceReady, authProfile, demoRole, viewedCnc04History, machines, incidents, tasks, timelineEvents]);
+  }, [isAnonymousSession, workspaceReady, workspaceOwnerId, demoRole, viewedCnc04History, machines, incidents, tasks, timelineEvents]);
 
   const signOut = async () => {
     const client = createSupabaseBrowserClient();
