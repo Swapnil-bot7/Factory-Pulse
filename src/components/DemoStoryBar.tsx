@@ -8,7 +8,7 @@ import { CheckCircleIcon } from "@/components/Icons";
 export function DemoStoryBar() {
   const { demoProgress, setRole, resetDemoState, isSaving, dataSourceMode } =
     useFactoryPulse();
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
 
   const steps = [
     {
