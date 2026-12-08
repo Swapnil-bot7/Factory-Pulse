@@ -38,6 +38,10 @@ function asNullableTrimmedString(value: unknown): string | null | undefined {
 
 export async function POST(request: NextRequest) {
   try {
+    const origin = request.headers.get("origin");
+    if (origin && origin !== new URL(request.url).origin) {
+      return NextResponse.json({ error: "Cross-origin requests are not allowed." }, { status: 403 });
+    }
     const supabase = await createSupabaseServerClient();
     if (!supabase) {
       return NextResponse.json(
