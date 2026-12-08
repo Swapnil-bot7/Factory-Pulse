@@ -15,7 +15,7 @@ import {
 } from "@/components/Icons";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Overview", icon: DashboardIcon },
+  { href: "/dashboard", label: "Overview", icon: DashboardIcon },
   { href: "/machines", label: "Machines", icon: MachineIcon },
   { href: "/report", label: "Shift Report", icon: ReportIcon },
   { href: "/timeline", label: "Timeline", icon: TimelineIcon },
@@ -46,7 +46,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     refreshFromDatabase,
   } = useFactoryPulse();
 
-  if (pathname.startsWith("/login")) {
+  if (pathname === "/" || pathname.startsWith("/login")) {
     return <>{children}</>;
   }
 
