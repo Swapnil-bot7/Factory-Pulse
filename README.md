@@ -34,33 +34,16 @@ Open [http://localhost:3000](http://localhost:3000). Without `.env.local`, Facto
 - **If setting up a brand-new database:** Run `001_initial_schema.sql`, then `002_auth_profiles_and_rls.sql`, then `003_anonymous_demo_workspaces.sql`.
 
 Migration `002_auth_profiles_and_rls.sql` keeps the optional staff accounts and their role policies. Migration `003_anonymous_demo_workspaces.sql`:
-- Creates `public.profiles` linked to `auth.users` with roles `'operator'`, `'technician'`, and `'supervisor'` (new users default to `'operator'`).
-- Revokes all `anon` access to factory tables and `profiles`, sets explicit `authenticated` grants, drops the old `demo_*` policies, and enforces role-specific RLS policies.
-- Creates a private JSON workspace for each anonymous guest and RLS policies that limit each guest to their own row.
+- Migration 002 creates `public.profiles` linked to `auth.users` and enforces role-specific staff RLS policies.
+- Migration 003 creates a private JSON workspace for each anonymous guest and RLS policies that limit each guest to their own row.
 - Explicitly excludes anonymous sessions from the shared normalized factory tables; staff sessions keep role-specific RLS.
 - Adds a server-callable Gemini rate-limit function (5 attempts per 10 minutes and 20 per day per guest session).
 
-### 2. Enable guest access and optional staff accounts
+### 2. Enable guest sessions
 
-In **Supabase Dashboard -> Authentication -> Sign In / Providers** (the exact menu label may vary), enable **Anonymous sign-ins**. This is required for no-login demo sessions. Keep CAPTCHA protection enabled if available for your project.
+In **Supabase Dashboard -> Authentication -> Sign In / Providers** (the menu label may vary), enable **Anonymous sign-ins**. Keep CAPTCHA protection enabled if available. The app uses this guest session to isolate each demo workspace and authorize server-side Gemini extraction.
 
-To preserve the optional staff workflow, you can still create test accounts and assign their roles safely:
-1. In **Supabase Dashboard -> Authentication -> Users**, click **Add user -> Create new user** and create three test accounts with email & password (check **Auto Confirm User** for quick local testing):
-   - Operator test user (e.g., `operator@factory.local`)
-   - Technician test user (e.g., `technician@factory.local`)
-   - Supervisor test user (e.g., `supervisor@factory.local`)
-2. The `on_auth_user_created` trigger automatically creates a `public.profiles` row for each user with `role = 'operator'`.
-3. Open **Supabase Dashboard -> Table Editor -> `profiles`** (or **SQL Editor**) to assign the Technician and Supervisor roles safely as an admin:
-   ```sql
-   update public.profiles
-   set role = 'technician', full_name = 'Carlos Vega', badge_id = 'TECH-208'
-   where email = 'technician@factory.local';
-
-   update public.profiles
-   set role = 'supervisor', full_name = 'Priya Nair', badge_id = 'SUP-042'
-   where email = 'supervisor@factory.local';
-   ```
-   *(Users cannot self-assign or elevate roles from the client app.)*
+The public role switcher is for walkthroughs only. It does not change Supabase staff roles or grant secure staff permissions.
 
 ### 3. Configure Local Environment Variables
 1. Copy `.env.example` to `.env.local`:
