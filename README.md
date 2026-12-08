@@ -4,12 +4,16 @@ FactoryPulse is a responsive web application built for a manufacturing hackathon
 
 ## Persistence & Auth Modes
 
-1. **Demo mode (No Supabase configured):**
-   - If `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are not set (or still use placeholder values), the app displays a **Demo mode** badge and runs entirely in browser memory with a **Demo Role Switcher** (`Operator`, `Technician`, `Supervisor`). Refreshing resets changes.
-2. **Supabase Authenticated mode:**
-   - When configured, FactoryPulse uses cookie-based sessions via `@supabase/ssr` and requires email-and-password sign-in at `/login` before accessing factory data.
-   - The Demo Role Switcher is replaced by your authenticated user's assigned role from `public.profiles` (`operator`, `technician`, or `supervisor`).
-   - All authenticated users in the factory can read shared machine/incident/timeline history, while Postgres Row Level Security (RLS) restricts writes by role:
+1. **Browser Demo mode (Supabase not configured):**
+   - If `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are missing, the app runs in browser memory. Refreshing resets changes and Gemini extraction is unavailable.
+2. **Guest Demo mode (Supabase configured):**
+   - The app creates a Supabase anonymous session automatically. No sign-in page is shown.
+   - Each guest's demo records are saved in a private `demo_workspaces` row protected by RLS. Guest sessions cannot read or write the shared normalized factory tables.
+   - The three-button role switcher previews Operator, Technician, and Supervisor workflows. It is a demo control, not secure staff authentication or a role authorization boundary.
+   - Browser storage loss or using another browser creates a new guest workspace.
+3. **Staff account mode (optional):**
+   - Existing email-and-password accounts still use their assigned role in `public.profiles`; their role switcher is not shown.
+   - Postgres Row Level Security (RLS) restricts writes by assigned role:
      - **Operator**: read factory records + submit incidents.
      - **Technician**: read factory records + update assigned maintenance tasks + add/update work logs.
      - **Supervisor**: read factory records + create/assign maintenance tasks + link related incidents + verify & close completed work.
@@ -26,15 +30,21 @@ Open [http://localhost:3000](http://localhost:3000). Without `.env.local`, Facto
 ## Supabase Setup & Incremental Migration
 
 ### 1. Apply Database Migrations
-- **If you already ran `001_initial_schema.sql`:** Do **not** rerun `001_initial_schema.sql`. Open **Supabase Dashboard -> SQL Editor** and run only [`supabase/migrations/002_auth_profiles_and_rls.sql`](supabase/migrations/002_auth_profiles_and_rls.sql).
-- **If setting up a brand-new database:** Run `001_initial_schema.sql` first, then run `002_auth_profiles_and_rls.sql`.
+- **If you already ran `001_initial_schema.sql` and `002_auth_profiles_and_rls.sql`:** Do not rerun them. Run [`supabase/migrations/003_anonymous_demo_workspaces.sql`](supabase/migrations/003_anonymous_demo_workspaces.sql).
+- **If setting up a brand-new database:** Run `001_initial_schema.sql`, then `002_auth_profiles_and_rls.sql`, then `003_anonymous_demo_workspaces.sql`.
 
-Migration `002_auth_profiles_and_rls.sql`:
+Migration `002_auth_profiles_and_rls.sql` keeps the optional staff accounts and their role policies. Migration `003_anonymous_demo_workspaces.sql`:
 - Creates `public.profiles` linked to `auth.users` with roles `'operator'`, `'technician'`, and `'supervisor'` (new users default to `'operator'`).
 - Revokes all `anon` access to factory tables and `profiles`, sets explicit `authenticated` grants, drops the old `demo_*` policies, and enforces role-specific RLS policies.
-- Prevents authenticated users from inserting, updating, or changing their own `role` in `public.profiles`.
+- Creates a private JSON workspace for each anonymous guest and RLS policies that limit each guest to their own row.
+- Explicitly excludes anonymous sessions from the shared normalized factory tables; staff sessions keep role-specific RLS.
+- Adds a server-callable Gemini rate-limit function (5 attempts per 10 minutes and 20 per day per guest session).
 
-### 2. Create Test Users & Assign Roles Safely (Supabase Dashboard)
+### 2. Enable guest access and optional staff accounts
+
+In **Supabase Dashboard -> Authentication -> Sign In / Providers** (the exact menu label may vary), enable **Anonymous sign-ins**. This is required for no-login demo sessions. Keep CAPTCHA protection enabled if available for your project.
+
+To preserve the optional staff workflow, you can still create test accounts and assign their roles safely:
 1. In **Supabase Dashboard -> Authentication -> Users**, click **Add user -> Create new user** and create three test accounts with email & password (check **Auto Confirm User** for quick local testing):
    - Operator test user (e.g., `operator@factory.local`)
    - Technician test user (e.g., `technician@factory.local`)
@@ -69,15 +79,16 @@ Migration `002_auth_profiles_and_rls.sql`:
 ```bash
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000). You will be redirected to `/login` to sign in with one of your test accounts.
+Open [http://localhost:3000](http://localhost:3000). If Supabase is configured and anonymous sign-ins are enabled, the demo workspace starts automatically. Otherwise, Demo mode remains available locally.
 
 ## Gemini Shift Report Extraction
 
-- Available on `/report` for authenticated **Operator** accounts (`POST /api/extract-incident`).
+- Available on `/report` for anonymous guest demo sessions and authenticated **Operator** accounts (`POST /api/extract-incident`).
 - Uses `@google/genai` on the server only with structured JSON output (`machineId`, `symptom`, `component`, `severity`, `shift`, `actionAlreadyTaken`), returning `null` for unstated fields and validating enums/machine IDs on the server.
 - Extracted fields are shown as editable suggestions; nothing is saved until the Operator reviews and clicks **Submit Shift Incident Report**.
 - The exact original report text is preserved in `incidents.original_report_text` and displayed in incident details.
-- If `GEMINI_API_KEY` is missing, the model fails, or the app is in Demo mode, a fallback message is shown and manual entry continues working normally.
+- The API enforces per-session rate limits using migration 003. The Gemini key stays server-side.
+- If `GEMINI_API_KEY` is missing, the model fails, Supabase is not configured, or migration 003 is missing, a fallback message is shown and manual entry continues working normally.
 
 ## Deploying to Vercel
 
