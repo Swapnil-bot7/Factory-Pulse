@@ -15,7 +15,7 @@ import { PriorityScoreCard } from "@/components/PriorityScoreCard";
 import { ReportIcon, WrenchIcon } from "@/components/Icons";
 
 export default function OverviewDashboardPage() {
-  const { role, machines, incidents, tasks, timelineEvents, dataSourceMode } =
+  const { role, machines, incidents, tasks, timelineEvents } =
     useFactoryPulse();
   const [expandedMachineId, setExpandedMachineId] = useState<string | null>(null);
 
