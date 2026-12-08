@@ -17,9 +17,7 @@ import { ReportIcon, WrenchIcon } from "@/components/Icons";
 export default function OverviewDashboardPage() {
   const { role, machines, incidents, tasks, timelineEvents, dataSourceMode } =
     useFactoryPulse();
-  const [expandedMachineId, setExpandedMachineId] = useState<string | null>(
-    "CNC-04"
-  );
+  const [expandedMachineId, setExpandedMachineId] = useState<string | null>(null);
 
   const openIncidents = incidents.filter(
     (i) => i.status !== "Verified & Closed"
@@ -49,20 +47,11 @@ export default function OverviewDashboardPage() {
       {/* Page Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-              Shift Operations Overview
-            </h1>
-            <SimulatedBadge
-              label={
-                dataSourceMode === "demo" ? "Demo mode" : "Supabase Connected"
-              }
-            />
-          </div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+            Shift Operations Overview
+          </h1>
           <p className="mt-1 text-sm text-slate-600">
-            {dataSourceMode === "supabase"
-              ? "Persisting machine incidents, tasks, work logs, and supervisor verifications via Supabase."
-              : "Demo mode: preserving machine incidents, repairs, and verifications in browser memory."}
+            Shift status, machine priorities, and recent handoff activity.
           </p>
         </div>
 
@@ -85,17 +74,9 @@ export default function OverviewDashboardPage() {
       </div>
 
       {/* Role Context Banner */}
-      <div className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm text-slate-700 shadow-xs">
-        <span className="font-semibold text-slate-900">
-          Viewing as {role}:
-        </span>{" "}
-        {role === "Operator" &&
-          "Log unusual machine behavior during your shift and inspect historical context before handoff."}
-        {role === "Technician" &&
-          "Review assigned maintenance tasks, inspect linked shift history, and record repair notes."}
-        {role === "Supervisor" &&
-          "Review mock AI incident matches (human verification required), dispatch maintenance tasks, and close verified repairs."}
-      </div>
+      <p className="text-xs text-slate-500">
+        Workspace for <span className="font-semibold text-slate-700">{role}</span>
+      </p>
 
       {/* KPI Grid */}
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
