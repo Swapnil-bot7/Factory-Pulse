@@ -285,18 +285,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ) : dataSourceMode === "supabase" && !authProfile && !isAnonymousSession ? (
             <div className="rounded-lg border border-amber-300 bg-white p-6 text-center shadow-xs">
               <h2 className="text-base font-bold text-slate-900">
-                Sign-In Required
+                Guest demo is not ready
               </h2>
               <p className="mt-1 text-sm text-slate-600">
-                Please sign in with your Supabase account to access factory
-                records.
+                Enable anonymous sign-ins in Supabase and confirm migrations 002 and 003 are applied, then reload this page.
               </p>
-              <Link
-                href="/login"
-                className="mt-4 inline-block rounded-md bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="mt-4 rounded-md bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
               >
-                Go to Sign In →
-              </Link>
+                Retry
+              </button>
             </div>
           ) : (
             <>
