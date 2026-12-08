@@ -6,7 +6,6 @@ import React, {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import {
@@ -154,7 +153,6 @@ export function FactoryPulseProvider({
   const [authProfile, setAuthProfile] = useState<UserProfileRecord | null>(null);
   const [isAnonymousSession, setIsAnonymousSession] = useState(false);
   const [workspaceReady, setWorkspaceReady] = useState(false);
-  const syncingRef = useRef(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -229,8 +227,6 @@ export function FactoryPulseProvider({
     const client = createSupabaseBrowserClient();
     if (!client) return;
 
-    if (syncingRef.current) return;
-    syncingRef.current = true;
     setAuthLoading(true);
     setWorkspaceReady(false);
     setSyncError(null);
@@ -288,7 +284,11 @@ export function FactoryPulseProvider({
       setIsAnonymousSession(false);
       setWorkspaceReady(false);
       setAuthLoading(false);
-      await refreshFromDatabase();
+      const hydrated = await fetchFactoryPulseState(client);
+      setMachines(hydrated.machines);
+      setIncidents(hydrated.incidents);
+      setTasks(hydrated.tasks);
+      setTimelineEvents(hydrated.timelineEvents);
     } catch (err) {
       setSyncError(
         err instanceof Error
@@ -296,8 +296,6 @@ export function FactoryPulseProvider({
           : "Failed to verify Supabase authentication session."
       );
       setAuthLoading(false);
-    } finally {
-      syncingRef.current = false;
     }
   }, [refreshFromDatabase]);
 
