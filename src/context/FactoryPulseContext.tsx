@@ -297,7 +297,7 @@ export function FactoryPulseProvider({
       );
       setAuthLoading(false);
     }
-  }, [refreshFromDatabase]);
+  }, []);
 
   useEffect(() => {
     if (!supabaseConfigured) return;
@@ -353,7 +353,7 @@ export function FactoryPulseProvider({
   };
 
   const activeActorDisplay = (fallbackRole: UserRole) => {
-    if (dataSourceMode === "supabase" && authProfile) {
+    if (dataSourceMode === "supabase" && authProfile && !isAnonymousSession) {
       return {
         full: `${authProfile.fullName} (${authProfile.role})`,
         short: authProfile.fullName,
