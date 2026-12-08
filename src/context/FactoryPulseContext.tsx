@@ -236,7 +236,9 @@ export function FactoryPulseProvider({
         error: userErr,
       } = await client.auth.getUser();
 
-      if (userErr) throw new Error(userErr.message);
+      // Supabase returns AuthSessionMissingError when a browser has no saved
+      // session yet. Treat that as the normal first-visit guest flow.
+      if (userErr && user) throw new Error(userErr.message);
       if (!user) {
         const { error: guestError } = await client.auth.signInAnonymously();
         if (guestError) {
