@@ -101,7 +101,7 @@ Never place `GEMINI_API_KEY` or the Supabase `service_role` key in a `NEXT_PUBLI
 
 ## Deployment
 
-The production demo is hosted at [https://factory-pulse-snowy.vercel.app/](https://factory-pulse-snowy.vercel.app/).
+The live demo is hosted at [https://factory-pulse-snowy.vercel.app/](https://factory-pulse-snowy.vercel.app/).
 
 To deploy your own copy:
 
