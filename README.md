@@ -8,9 +8,9 @@
 
 ## Problem Identified
 
-Machine problems can recur across shifts when an operator's observations, earlier incidents, repair notes, and verification results are scattered or lost during handoff. Technicians may restart investigation without useful history, while supervisors have limited visibility into whether work was checked and closed.
+Machine problems frequently recur across shifts when operator observations, past incidents, repair notes, and verification results are scattered or lost during handoff. Without accessible history, technicians waste time restarting investigations from scratch, while supervisors lack clear visibility into whether repairs were properly verified and closed.
 
-FactoryPulse addresses this continuity gap by keeping incident history and work records together in a chronological machine timeline.
+FactoryPulse eliminates this continuity gap by consolidating every incident log, diagnostic note, and maintenance record into a single, chronological machine timeline—giving every shift instant context and full accountability.
 
 ## Target Audience
 
