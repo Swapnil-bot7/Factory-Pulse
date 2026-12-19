@@ -6,6 +6,8 @@
 - **Source repository:** https://github.com/Swapnil-bot7/Factory-Pulse
 - **Live application:** https://factory-pulse-snowy.vercel.app/
 
+<img width="1917" height="1076" alt="Screenshot 2026-12-08 131054" src="https://github.com/user-attachments/assets/5929166c-1f61-423e-afe5-aca194398acd" />
+
 ## Problem Identified
 
 Machine problems frequently recur across shifts when operator observations, past incidents, repair notes, and verification results are scattered or lost during handoff. Without accessible history, technicians waste time restarting investigations from scratch, while supervisors lack clear visibility into whether repairs were properly verified and closed.
