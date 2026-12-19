@@ -6,7 +6,8 @@
 - **Source repository:** https://github.com/Swapnil-bot7/Factory-Pulse
 - **Live application:** https://factory-pulse-snowy.vercel.app/
 
-<img width="1917" height="1076" alt="Screenshot 2026-12-08 131054" src="https://github.com/user-attachments/assets/5929166c-1f61-423e-afe5-aca194398acd" />
+<img width="1917" height="907" alt="Screenshot 2026-12-08 114350" src="https://github.com/user-attachments/assets/ca95e76f-df0d-43b7-be83-82a3bfbd2397" />
+
 
 ## Problem Identified
 
